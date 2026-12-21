@@ -808,6 +808,7 @@ def main():
     with open(args.iso, "rb") as f:
         eve_raw = read_iso_file(f, "/PSP_GAME/USRDIR/flwdat/eve_files.bin")
         reg_raw = read_iso_file(f, "/PSP_GAME/USRDIR/regdata.bin")
+        boot_raw = read_iso_file(f, "/PSP_GAME/SYSDIR/BOOT.BIN")
 
     eve_entries = unpack_pack(eve_raw)
     eve_names = {0: "SHOPSMP", 1: "EVFILE_0", 2: "MESFILE", 3: "EVFILE_1", 4: "EVFILE_2"}
@@ -833,6 +834,11 @@ def main():
     print(f"EVE total: translated={total_tr}, untouched={total_orig}, u16_overflow={overflow}")
     new_eve = repack_pack(eve_entries)
     new_reg = rebuild_regdata(reg_raw, args.saturn_tr, exact=exact, loose=loose)
+
+    # Patch embedded menu/race/resist/shop/Gouma-Den strings in BOOT.BIN (and write to EBOOT.BIN)
+    import patch_boot
+    new_boot, b_sat, b_jis = patch_boot.patch_boot_bytes(boot_raw, args.saturn_tr)
+    print(f"BOOT.BIN: patched {b_sat} sat_LE + {b_jis} jis_LE = {b_sat + b_jis} embedded strings (in-place)")
     print(f"eve_files.bin: {len(eve_raw)} -> {len(new_eve)} bytes")
     print(f"regdata.bin:   {len(reg_raw)} -> {len(new_reg)} bytes")
 
@@ -846,6 +852,8 @@ def main():
     with open(args.out, "r+b") as f:
         patch_iso_file(f, "/PSP_GAME/USRDIR/flwdat/eve_files.bin", new_eve)
         patch_iso_file(f, "/PSP_GAME/USRDIR/regdata.bin", new_reg)
+        patch_iso_file(f, "/PSP_GAME/SYSDIR/BOOT.BIN", new_boot)
+        patch_iso_file(f, "/PSP_GAME/SYSDIR/EBOOT.BIN", new_boot)
     print(f"\nDone! Output written to: {args.out}")
 
 

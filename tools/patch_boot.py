@@ -1,0 +1,250 @@
+import os
+import sys
+import csv
+import json
+import glob
+import struct
+import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_psp as bp
+
+EXT = r"C:\Users\linh0\.gemini\antigravity\scratch\smt_devil_sum_en\work\extracted"
+SAT = bp.DEFAULT_SATURN_TR
+SAT_ROOT = os.path.dirname(SAT)
+sat_tbl = bp.load_sat_tbl(SAT)
+
+def nl(s):
+    return unicodedata.normalize("NFKC", s).replace("−", "-").replace("　", " ").replace(" ", "").replace("。", "").strip()
+
+# Load ALL Saturn translation pairs (JSON + embedded.csv + database.csv)
+pairs = {}
+for p in sorted(glob.glob(os.path.join(SAT, "*.json"))):
+    d = json.load(open(p, encoding="utf-8"))
+    for k, v in d.items():
+        if v and any("\u3040" <= c <= "\u9fff" for c in k):
+            pairs.setdefault(k.strip(), v.strip())
+
+emb_csv = os.path.join(SAT_ROOT, "csv", "embedded.csv")
+if os.path.exists(emb_csv):
+    with open(emb_csv, encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            jp = r.get("japanese", "").strip()
+            en = r.get("english", "").strip()
+            if jp and en and any("\u3040" <= c <= "\u9fff" for c in jp):
+                pairs.setdefault(jp, en)
+
+# Add core menu/race/resist/shop/item/magic short strings
+core_extra = {
+    "装備していません": "None",
+    "装備しない": "Unequip",
+    "おすすめ装備": "Auto",
+    "オートマッピング": "Automap",
+    "戦闘中メッセージ": "Battle msg",
+    "画面サイズ": "Screen",
+    "フレーム": "Frame",
+    "北が上": "North",
+    "正面が上": "Front",
+    "速い": "Fast",
+    "普通": "Mid",
+    "遅い": "Slow",
+    "セーブデータ削除": "Delete",
+    "メニューへ": "Menu",
+    "STARTボタン": "START",
+    "Lボタン": "L btn",
+    "Rボタン": "R btn",
+    "オートリカバーON": "AutoHeal ON",
+    "効果がなかった": "No effect",
+    "アイテムがいっぱいだ": "Items full",
+    "すでにしらべている": "Already checked",
+    "めぼしい物は無かった": "Nothing useful",
+    "何も見つからなかった": "Nothing found",
+    "悪魔に不意をつかれた": "Ambushed!",
+    "悪魔に後ろをとられた": "Back attack!",
+    "先制攻撃のチャンス": "Preemptive!",
+    "＞誰かいる。話しかけますか？": ">Talk to them?",
+    "を手に入れた": "obtained",
+    "がいっぱいだ": "is full",
+    "を見つけた": "found",
+    "もどる": "Back",
+    "ステータス": "Status",
+    "物理に強い": "Res Phys",
+    "物理に弱い": "Wk Phys",
+    "物理反射": "Rpl Phys",
+    "物理無効": "Nul Phys",
+    "物理吸収": "Drn Phys",
+    "魔法に強い": "Res Mag",
+    "魔法に弱い": "Wk Mag",
+    "魔法反射": "Rpl Mag",
+    "魔法無効": "Nul Mag",
+    "魔法吸収": "Drn Mag",
+    "全攻撃に強": "Res All",
+    "火炎に強い": "Res Fire",
+    "火炎に弱い": "Wk Fire",
+    "火炎反射": "Rpl Fire",
+    "火炎無効": "Nul Fire",
+    "火炎吸収": "Drn Fire",
+    "氷結に強い": "Res Ice",
+    "氷結に弱い": "Wk Ice",
+    "氷結反射": "Rpl Ice",
+    "氷結無効": "Nul Ice",
+    "氷結吸収": "Drn Ice",
+    "電撃に強い": "Res Elec",
+    "電撃に弱い": "Wk Elec",
+    "電撃反射": "Rpl Elec",
+    "電撃無効": "Nul Elec",
+    "電撃吸収": "Drn Elec",
+    "衝撃に強い": "Res Frc",
+    "衝撃に弱い": "Wk Frc",
+    "衝撃反射": "Rpl Frc",
+    "衝撃無効": "Nul Frc",
+    "衝撃吸収": "Drn Frc",
+    "念動に強い": "Res Psy",
+    "念動に弱い": "Wk Psy",
+    "念動反射": "Rpl Psy",
+    "念動無効": "Nul Psy",
+    "念動吸収": "Drn Psy",
+    "破魔に弱い": "Wk Exp",
+    "破魔に強い": "Res Exp",
+    "破魔反射": "Rpl Exp",
+    "破魔無効": "Nul Exp",
+    "呪殺に強い": "Res Dth",
+    "呪殺に弱い": "Wk Dth",
+    "呪殺反射": "Rpl Dth",
+    "呪殺無効": "Nul Dth",
+    "呪殺吸収": "Drn Dth",
+    "破・呪無効": "Nul E/D",
+    "特技反射": "Rpl Tec",
+    "突撃に弱い": "Wk Chg",
+    "技に弱い": "Wk Skl",
+    "ガンに弱い": "Wk Gun",
+    "剣技に弱い": "Wk Swd",
+    "物理攻撃に弱": "Wk Phys",
+    "魔法を反射": "Rpl Mag",
+    "火炎を反射": "Rpl Fire",
+    "火炎に弱": "Wk Fire",
+    "物理に強": "Res Phys",
+    "この合体で造れる悪魔はないぞ": "No fusion result",
+    "何をするんだ？": "What now?",
+    "これが造り方だ": "Fusion recipe",
+    "アイテムがいっぱいだな": "Items are full",
+    "ＭＡＧをもらい受けるが": "This costs MAG.",
+    "よいか？": "OK?",
+    "を召喚した。": "summoned.",
+    "ＭＡＧ必要だが………": "MAG needed...",
+    "持ち合わせが足りぬようだな。": "Not enough MAG.",
+    "既に仲魔が一杯のようだな。": "Allies are full.",
+    "既に同じ悪魔を連れているようだな……": "Already have one.",
+}
+for k, v in core_extra.items():
+    pairs[k] = v
+
+DATA_START = 0x0EC000
+
+def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
+    """Patch embedded sat_LE and jis_LE Japanese strings in BOOT.BIN in-place.
+
+    Never shifts pointers or changes executable length. Only patches matches
+    strictly inside the existing slot (including trailing 0x0000 space padding).
+    """
+    if saturn_dir is None:
+        saturn_dir = bp.DEFAULT_SATURN_TR
+    sat_root = os.path.dirname(saturn_dir)
+    sat_tbl_local = bp.load_sat_tbl(saturn_dir)
+
+    p_map = {}
+    for p in sorted(glob.glob(os.path.join(saturn_dir, "*.json"))):
+        d = json.load(open(p, encoding="utf-8"))
+        for k, v in d.items():
+            if v and any("\u3040" <= c <= "\u9fff" for c in k):
+                p_map.setdefault(k.strip(), v.strip())
+
+    emb_csv_p = os.path.join(sat_root, "csv", "embedded.csv")
+    if os.path.exists(emb_csv_p):
+        with open(emb_csv_p, encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                jp = r.get("japanese", "").strip()
+                en = r.get("english", "").strip()
+                if jp and en and any("\u3040" <= c <= "\u9fff" for c in jp):
+                    p_map.setdefault(jp, en)
+
+    for k, v in core_extra.items():
+        p_map[k] = v
+
+    out = bytearray(boot_bytes)
+    s_inv = {}
+    for k, v in sat_tbl_local.items():
+        if len(v) == 1 and v not in s_inv:
+            s_inv[v] = k
+
+    def _enc_sat_le(s):
+        return b"".join(struct.pack("<H", s_inv[c]) for c in s)
+
+    def _enc_jis_le(s):
+        return b"".join(struct.pack("<H", bp.CHAR_TO_JIS[c]) for c in s)
+
+    def _enc_sat_en(en, n):
+        ws = [bp.encode_sat_char(ch) for ch in en][:n]
+        ws.extend([0x0000] * (n - len(ws)))
+        return struct.pack(f"<{n}H", *ws)
+
+    def _enc_jis_en(en, n):
+        ws = [bp.encode_char(ch) for ch in en][:n]
+        ws.extend([0x0000] * (n - len(ws)))
+        return struct.pack(f"<{n}H", *ws)
+
+    # Track occupied byte ranges so shorter substrings never overwrite patched slots
+    used = bytearray(len(out))
+    s_hits = j_hits = 0
+
+    for jp in sorted(p_map.keys(), key=len, reverse=True):
+        if len(jp) < 2 or not any("\u3040" <= c <= "\u9fff" for c in jp):
+            continue
+        en = p_map[jp]
+        # Skip multi-line / tagged sentences inside raw BOOT.BIN tables
+        if "[" in en or len(en) > 40:
+            continue
+        for mode, enc_fn, en_fn in [
+            ("sat_LE", _enc_sat_le, _enc_sat_en),
+            ("jis_LE", _enc_jis_le, _enc_jis_en),
+        ]:
+            try:
+                pat = enc_fn(jp)
+            except KeyError:
+                continue
+            if len(pat) < 4:
+                continue
+            pos = DATA_START
+            while True:
+                idx = out.find(pat, pos)
+                if idx == -1:
+                    break
+                pos = idx + 2
+                # Require 2-byte alignment
+                if idx & 1:
+                    continue
+                end = idx + len(pat)
+                if any(used[idx:end]):
+                    continue
+                pad_end = end
+                while pad_end + 1 < len(out) and struct.unpack_from("<H", out, pad_end)[0] == 0x0000 and not used[pad_end]:
+                    pad_end += 2
+                avail_words = (pad_end - idx) // 2
+                if len(en) <= avail_words:
+                    out[idx : idx + avail_words * 2] = en_fn(en, avail_words)
+                    for b_i in range(idx, idx + avail_words * 2):
+                        used[b_i] = 1
+                    if mode == "sat_LE":
+                        s_hits += 1
+                    else:
+                        j_hits += 1
+                    if verbose and (s_hits + j_hits) <= 25:
+                        print(f"  [{mode} @0x{idx:06X}] {jp!r} -> {en!r} (slot={avail_words})")
+
+    return bytes(out), s_hits, j_hits
+
+
+if __name__ == "__main__":
+    raw = open(os.path.join(EXT, "BOOT.BIN"), "rb").read()
+    _, sh, jh = patch_boot_bytes(raw, verbose=True)
+    print(f"BOOT.BIN in-place patch: sat_LE={sh}  jis_LE={jh}  total={sh+jh}")
