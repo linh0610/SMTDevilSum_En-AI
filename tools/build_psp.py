@@ -93,12 +93,19 @@ def encode_char(ch):
     return CHAR_TO_JIS["\u3000"]
 
 
+PLACEHOLDER_WIDTH = {
+    "[8006]": 6, "[8007]": 6, "[8010]": 6, "[8012]": 6, "[8014]": 6,
+    "[8016]": 6, "[8017]": 6, "[8018]": 6, "[8019]": 6, "[801B]": 5,
+    "[801C]": 5, "[801F]": 5, "[8022]": 4, "[NAME]": 6, "[8023]": 0,
+}
+
+
 def wrap_page(text, max_cols=20):
-    """Wrap a single dialogue page (between [CLR]/[WAIT]) into lines <= max_cols chars."""
+    """Wrap a single dialogue page into lines strictly <= max_cols wide.
+
+    Returns a list of line strings (no [NL]).
+    """
     tokens = TAG_RE.split(text)
-    # Check if explicit [NL] is already used in short menus
-    if text.startswith(">") and "[NL]" in text:
-        return text
     lines = []
     cur = ""
     cur_len = 0
@@ -116,14 +123,12 @@ def wrap_page(text, max_cols=20):
             push_line()
             continue
         if tok.startswith("[") and tok.endswith("]"):
-            # Control code tag: placeholders take roughly 4-6 chars visually
-            vis = 4 if tok in ("[8006]", "[8007]", "[8010]", "[8012]", "[8014]", "[8016]", "[8017]", "[8018]", "[8019]", "[801B]", "[801C]", "[801F]", "[8022]", "[NAME]", "[8023]") else 0
+            vis = PLACEHOLDER_WIDTH.get(tok, 0)
             if vis and cur_len + vis > max_cols and cur:
                 push_line()
             cur += tok
             cur_len += vis
             continue
-        # Word-wrap plain text
         parts = re.split(r"( +)", tok)
         for p in parts:
             if not p:
@@ -133,33 +138,57 @@ def wrap_page(text, max_cols=20):
                     cur += p
                     cur_len += len(p)
                 continue
-            plen = len(p)
+            # Hard-split any word longer than max_cols so it can never overflow
+            rem = p
+            while len(rem) > max_cols:
+                if cur_len > 0:
+                    push_line()
+                chunk = rem[:max_cols]
+                rem = rem[max_cols:]
+                cur = chunk
+                cur_len = len(chunk)
+                push_line()
+            if not rem:
+                continue
+            plen = len(rem)
             if cur_len == 0:
-                cur += p
+                cur += rem
                 cur_len += plen
             elif cur_len + plen <= max_cols:
-                cur += p
+                cur += rem
                 cur_len += plen
             else:
                 push_line()
-                cur += p
+                cur += rem
                 cur_len += plen
     if cur or not lines:
         lines.append(cur.rstrip(" "))
-    return "[NL]".join(lines)
+    return lines
 
 
-def wrap_message(text, max_cols=20):
-    """Wrap each page of a message separated by [CLR] / [WAIT]."""
-    # Keep [WAIT][CLR] and [CLR] boundaries intact
+def wrap_message(text, max_cols=20, max_lines=3, page_break="[WAIT][CLR]"):
+    """Wrap each page to max_cols and auto-split pages exceeding max_lines."""
     parts = re.split(r"(\[CLR\]|\[WAIT\])", text)
     out = []
     for p in parts:
         if p in ("[CLR]", "[WAIT]", ""):
             out.append(p)
+            continue
+        lines = wrap_page(p, max_cols=max_cols)
+        if len(lines) <= max_lines:
+            out.append("[NL]".join(lines))
         else:
-            out.append(wrap_page(p, max_cols=max_cols))
-    return "".join(out)
+            chunks = [
+                "[NL]".join(lines[i : i + max_lines])
+                for i in range(0, len(lines), max_lines)
+            ]
+            out.append(page_break.join(chunks))
+    # Avoid duplicated [WAIT][CLR][WAIT][CLR] or [WAIT][WAIT]
+    joined = "".join(out)
+    joined = joined.replace("[WAIT][CLR][WAIT]", "[WAIT][CLR]")
+    joined = joined.replace("[WAIT][WAIT]", "[WAIT]")
+    joined = joined.replace("[CLR][CLR]", "[CLR]")
+    return joined
 
 
 def encode_message(text):
@@ -425,8 +454,8 @@ def encode_sat_fixed(text, rec_size):
     return enc[:rec_size]
 
 
-def rebuild_mdt(blob, exact, loose, sat_tbl):
-    """Rebuild a u16-pointer MDT table (0x400 header + sat_tbl strings)."""
+def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2):
+    """Rebuild a u16-pointer MDT table (0x400 header + sat_tbl strings) with strict wrapping."""
     ptrs = []
     for p in range(0, 0x400, 2):
         v = struct.unpack_from(">H", blob, p)[0]
@@ -443,7 +472,14 @@ def rebuild_mdt(blob, exact, loose, sat_tbl):
         jp = dec_sat(blob, sat_tbl, 0x400 + p * 2)
         en = exact.get(norm_strict(jp)) or loose.get(norm_loose(jp))
         if en:
-            msg_buf.extend(encode_sat_words(en))
+            # Strip trailing [8010] before wrapping if present, then re-append
+            has_8010 = en.endswith("[8010]")
+            body = en[:-6] if has_8010 else en
+            wrapped = wrap_message(body.strip(), max_cols=max_cols, max_lines=max_lines, page_break="[NL]")
+            # Keep strictly within max_lines by collapsing extra newlines cleanly? Better: keep all lines wrapped to max_cols!
+            if has_8010:
+                wrapped += "[8010]"
+            msg_buf.extend(encode_sat_words(wrapped))
             hits += 1
         else:
             # Copy original bytes verbatim
@@ -652,9 +688,9 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
     s_spellmsg = apply_fixed_table(27, 84, load_local_map("psp_spellmsg.json"), "SPELL_MSG")
     s_titlehelp = apply_fixed_table(30, 84, load_local_map("psp_titlehelp.json"), "TITLE_HELP")
 
-    # MDT tables: BUTU_SRF (reg[17]) and BTL_SRF (reg[19])
-    entries[17], butu_h, butu_n = rebuild_mdt(entries[17], exact or {}, loose or {}, sat_tbl)
-    entries[19], btl_h, btl_n = rebuild_mdt(entries[19], exact or {}, loose or {}, sat_tbl)
+    # MDT tables: BUTU_SRF (reg[17], 20 cols) and BTL_SRF (reg[19], 11 cols)
+    entries[17], butu_h, butu_n = rebuild_mdt(entries[17], exact or {}, loose or {}, sat_tbl, max_cols=20, max_lines=2)
+    entries[19], btl_h, btl_n = rebuild_mdt(entries[19], exact or {}, loose or {}, sat_tbl, max_cols=11, max_lines=2)
 
     print(
         f"regdata.bin: DVLNAME={dvl_hits}/319  ITEMNAME={item_n_hits}/287(desc:{item_d_hits})  "
