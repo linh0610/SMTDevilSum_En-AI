@@ -396,9 +396,9 @@ def encode_sat_words(text, max_words=None):
 
 def compact_desc(text, max_len=41):
     """Compact item/spell descriptions so they fit cleanly in fixed 84-byte (41-word) records."""
-    if len(text.replace("[NL]", "X")) <= max_len:
-        return text
-    s = text
+    s = text.replace("1 hits", "1 hit")
+    if len(s.replace("[NL]", "X")) <= max_len:
+        return s
     repls = [
         ("Attack spell ", "Atk "),
         ("Healing spell ", "Heal "),
