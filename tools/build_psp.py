@@ -362,7 +362,10 @@ def encode_sat_char(ch):
     if "a" <= ch <= "z":
         return 0x0025 + (ord(ch) - ord("a"))
     punct = {
-        "-": 0x00AD, "−": 0x00AD, "–": 0x00AD, "—": 0x00AD,
+        "-": 0x010D, "−": 0x010D, "–": 0x010D, "—": 0x010D,
+        "+": 0x010C, "＋": 0x010C, "=": 0x0107, "＝": 0x0107,
+        "%": 0x0108, "％": 0x0108, "|": 0x0109, "｜": 0x0109,
+        "×": 0x010E, "÷": 0x010F, "…": 0x0100,
         "・": 0x00AE, ":": 0x00AF, ";": 0x00AF, ".": 0x00B0, "‘": 0x00B1,
         "'": 0x00B2, "’": 0x00B2, '"': 0x00B2, "!": 0x00B3,
         "?": 0x00B4, "$": 0x00B6, "&": 0x00B7, "♂": 0x00B8,
@@ -475,8 +478,12 @@ def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2):
             # Strip trailing [8010] before wrapping if present, then re-append
             has_8010 = en.endswith("[8010]")
             body = en[:-6] if has_8010 else en
-            wrapped = wrap_message(body.strip(), max_cols=max_cols, max_lines=max_lines, page_break="[NL]")
-            # Keep strictly within max_lines by collapsing extra newlines cleanly? Better: keep all lines wrapped to max_cols!
+            wrapped = wrap_message(
+                body.strip(),
+                max_cols=max_cols,
+                max_lines=max_lines,
+                page_break="[8010]" if has_8010 else "[CLR]",
+            )
             if has_8010:
                 wrapped += "[8010]"
             msg_buf.extend(encode_sat_words(wrapped))
@@ -686,6 +693,7 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
     s_btl_help = apply_fixed_table(13, 44, {**(exact or {}), **(loose or {})}, "BTL_HELP")
     s_normhelp = apply_fixed_table(14, 84, load_local_map("psp_normhelp.json"), "NORMHELP")
     s_spellmsg = apply_fixed_table(27, 84, load_local_map("psp_spellmsg.json"), "SPELL_MSG")
+    s_biohelp = apply_fixed_table(28, 84, load_local_map("psp_biohelp.json"), "BIO_HELP")
     s_titlehelp = apply_fixed_table(30, 84, load_local_map("psp_titlehelp.json"), "TITLE_HELP")
 
     # MDT tables: BUTU_SRF (reg[17], 20 cols) and BTL_SRF (reg[19], 11 cols)
@@ -697,7 +705,7 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
         f"MAGNAME={mag_n_hits}/255(desc:{mag_d_hits})"
     )
     print(
-        f"             {s_btl_help}  {s_normhelp}  {s_spellmsg}  {s_titlehelp}  "
+        f"             {s_btl_help}  {s_normhelp}  {s_spellmsg}  {s_biohelp}  {s_titlehelp}  "
         f"BUTU_SRF={butu_h}/{butu_n}  BTL_SRF={btl_h}/{btl_n}"
     )
     return repack_pack(entries)
