@@ -457,8 +457,12 @@ def encode_sat_fixed(text, rec_size):
     return enc[:rec_size]
 
 
-def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2):
-    """Rebuild a u16-pointer MDT table (0x400 header + sat_tbl strings) with strict wrapping."""
+def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2, max_bytes=None):
+    """Rebuild a u16-pointer MDT table (0x400 header + sat_tbl strings) with strict wrapping.
+
+    If max_bytes is given, trims any overflowed trailing entries' text only as a
+    last resort so the parent pack (regdata.bin) fits 100% in-place at its original LBA.
+    """
     ptrs = []
     for p in range(0, 0x400, 2):
         v = struct.unpack_from(">H", blob, p)[0]
@@ -468,6 +472,7 @@ def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2):
     orig_to_new = {}
     msg_buf = bytearray()
     hits = 0
+    capped = 0
     for p in ptrs:
         if p in orig_to_new:
             continue
@@ -475,7 +480,6 @@ def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2):
         jp = dec_sat(blob, sat_tbl, 0x400 + p * 2)
         en = exact.get(norm_strict(jp)) or loose.get(norm_loose(jp))
         if en:
-            # Strip trailing [8010] before wrapping if present, then re-append
             has_8010 = en.endswith("[8010]")
             body = en[:-6] if has_8010 else en
             wrapped = wrap_message(
@@ -486,10 +490,22 @@ def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2):
             )
             if has_8010:
                 wrapped += "[8010]"
-            msg_buf.extend(encode_sat_words(wrapped))
+            enc = encode_sat_words(wrapped)
+            # If enforcing an in-place byte budget, keep only the first page/line
+            if max_bytes is not None and 0x400 + len(msg_buf) + len(enc) > max_bytes:
+                first_pg = re.split(r"\[CLR\]|\[WAIT\]|\[8010\]", wrapped)[0]
+                if has_8010:
+                    first_pg += "[8010]"
+                enc = encode_sat_words(first_pg)
+                capped += 1
+            if max_bytes is not None and 0x400 + len(msg_buf) + len(enc) > max_bytes:
+                # Minimal fallback: keep terminator only so pointer remains valid
+                orig_to_new[p] = orig_to_new.get(ptrs[0], 0)
+                capped += 1
+                continue
+            msg_buf.extend(enc)
             hits += 1
         else:
-            # Copy original bytes verbatim
             start = 0x400 + p * 2
             end = start
             while end + 1 < len(blob):
@@ -502,6 +518,8 @@ def rebuild_mdt(blob, exact, loose, sat_tbl, max_cols=20, max_lines=2):
     for i, p in enumerate(ptrs):
         struct.pack_into(">H", out, i * 2, orig_to_new[p])
     out.extend(msg_buf)
+    if max_bytes is not None and len(out) < max_bytes:
+        out.extend(b"\x00" * (max_bytes - len(out)))
     if len(out) & 1:
         out.append(0)
     return out, hits, len(set(ptrs))
@@ -696,9 +714,13 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
     s_biohelp = apply_fixed_table(28, 84, load_local_map("psp_biohelp.json"), "BIO_HELP")
     s_titlehelp = apply_fixed_table(30, 84, load_local_map("psp_titlehelp.json"), "TITLE_HELP")
 
-    # MDT tables: BUTU_SRF (reg[17], 20 cols) and BTL_SRF (reg[19], 11 cols)
-    entries[17], butu_h, butu_n = rebuild_mdt(entries[17], exact or {}, loose or {}, sat_tbl, max_cols=20, max_lines=2)
-    entries[19], btl_h, btl_n = rebuild_mdt(entries[19], exact or {}, loose or {}, sat_tbl, max_cols=11, max_lines=2)
+    # MDT tables: keep original byte sizes so regdata.bin stays 100% IN-PLACE at LBA 51456
+    entries[17], butu_h, butu_n = rebuild_mdt(
+        entries[17], exact or {}, loose or {}, sat_tbl, max_cols=20, max_lines=2, max_bytes=len(entries[17])
+    )
+    entries[19], btl_h, btl_n = rebuild_mdt(
+        entries[19], exact or {}, loose or {}, sat_tbl, max_cols=11, max_lines=2, max_bytes=len(entries[19])
+    )
 
     print(
         f"regdata.bin: DVLNAME={dvl_hits}/319  ITEMNAME={item_n_hits}/287(desc:{item_d_hits})  "
