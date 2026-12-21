@@ -241,6 +241,87 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
                     if verbose and (s_hits + j_hits) <= 25:
                         print(f"  [{mode} @0x{idx:06X}] {jp!r} -> {en!r} (slot={avail_words})")
 
+    # Direct fixed-slot shop/MAG/clinic/bar button labels (0x20-byte slots, sat_LE with 0x8000 end)
+    # Verified directly from BOOT.BIN 0x1C36FC..0x1C3D3C
+    shop_button_patches = {
+        0x1C36FC: "Buy",
+        0x1C371C: "Sell",
+        0x1C373C: "Equip",
+        0x1C375C: "Exit",
+        0x1C37FC: "Buy MAG",
+        0x1C381C: "Sell MAG",
+        0x1C383C: "Exit",
+        0x1C391C: "Heal",
+        0x1C393C: "Cure",
+        0x1C395C: "Revive",
+        0x1C397C: "Status",
+        0x1C399C: "Exit",
+        0x1C39BC: "Heal",
+        0x1C39DC: "Cure",
+        0x1C39FC: "Revive",
+        0x1C3A1C: "Status",
+        0x1C3C5C: "Cure",
+        0x1C3C7C: "Uncurse",
+        0x1C3C9C: "Rest",
+        0x1C3CBC: "Drink",
+        0x1C3CDC: "Talk",
+        0x1C3CFC: "Status",
+        0x1C3D1C: "Exit",
+    }
+    for off, label in shop_button_patches.items():
+        if off + 0x20 <= len(out):
+            ws = [bp.encode_sat_char(ch) for ch in label][:15]
+            ws.append(0x8000)
+            ws.extend([0x0000] * (16 - len(ws)))
+            out[off : off + 0x20] = struct.pack("<16H", *ws)
+            s_hits += 1
+
+    # Direct fixed-slot shop/clinic/bar descriptions (0x20-byte slots, jis_LE with 0x8000 end)
+    shop_desc_patches = {
+        0x1C377C: "Buy items",
+        0x1C379C: "Sell items",
+        0x1C37BC: "Equip gear",
+        0x1C37DC: "Leave shop",
+        0x1C385C: "Buy MAG",
+        0x1C387C: "Sell MAG",
+        0x1C389C: "Leave shop",
+        0x1C38BC: "Buy MAG",
+        0x1C38EC: "Sell MAG",
+        0x1C3A5C: "Heal all (no curse)",
+        0x1C3A7C: "Restore HP & MP",
+        0x1C3A9C: "Cure ailments",
+        0x1C3ABC: "View status",
+        0x1C3ADC: "Leave",
+        0x1C3AFC: "Heal all (no curse)",
+        0x1C3B1C: "Restore HP & MP",
+        0x1C3B3C: "Cure ailments",
+        0x1C3B5C: "View status",
+        0x1C3B7C: "Leave",
+        0x1C3B9C: "Cure ailments",
+        0x1C3BDC: "Lift curse on gear",
+        0x1C3C1C: "Revive ally",
+        0x1C3D3C: "Order a drink",
+        0x1C3D5C: "Talk to patrons",
+        0x1C3D7C: "View status",
+        0x1C3D9C: "Leave",
+        0x1C3DBC: "View whose status?",
+        0x1C3DD8: "Equip who?",
+    }
+    for off, label in shop_desc_patches.items():
+        if off + 0x20 <= len(out):
+            max_chars = 15
+            # Check slot size (0x1C3BDC is 0x40 bytes, 0x1C3DBC is 0x1C bytes)
+            if off == 0x1C3BDC:
+                max_chars = 31
+            elif off == 0x1C3DBC:
+                max_chars = 13
+            ws = [bp.encode_char(ch) for ch in label][:max_chars]
+            ws.append(0x8000)
+            slot_w = max_chars + 1
+            ws.extend([0x0000] * (slot_w - len(ws)))
+            out[off : off + slot_w * 2] = struct.pack(f"<{slot_w}H", *ws)
+            j_hits += 1
+
     return bytes(out), s_hits, j_hits
 
 
