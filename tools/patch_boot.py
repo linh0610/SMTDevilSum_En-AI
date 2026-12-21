@@ -324,6 +324,7 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
 
     # Gouma-Den / Fusion / Compendium button labels (sat_LE with 0x8000 end)
     goumaden_button_patches = {
+        0x1C1D04: ("Default", 16),
         0x1C1D24: ("By LAW", 16),
         0x1C1D44: ("By CHAOS", 16),
         0x1C1D64: ("Lv High", 16),
@@ -344,6 +345,13 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
 
     # Gouma-Den / Fusion / Compendium / Equip stat labels (jis_LE with exact slot lengths)
     goumaden_jis_patches = {
+        0x1C13D8: ("1st demon?", 11),
+        0x1C13F0: ("2nd demon?", 10),
+        0x1C1404: ("3rd demon?", 9),
+        0x1C1418: ("1st sword?", 11),
+        0x1C1430: ("2nd sword?", 6),
+        0x1C143C: ("Sword?", 7),
+        0x1C144C: ("Demon?", 9),
         0x1C1460: ("1st demon?", 12),
         0x1C1478: ("2nd demon?", 13),
         0x1C1494: ("Offer Dolly Kadmon", 14),
@@ -416,6 +424,11 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
         0x1C1EB8: ("Data saved.", 13),
         0x1C1ED4: ("Gray", 3),
         0x1C1EDC: ("...Stat drop", 9),
+        0x1C3DF4: ("Who orders?", 10),
+        0x1C3E08: ("Talk to who?", 9),
+        0x1C3E1C: ("No items", 11),
+        0x1C3E34: ("Select target", 12),
+        0x1C3E4C: ("All members", 7),
     }
     for off, (label, slot_w) in goumaden_jis_patches.items():
         if off + slot_w * 2 <= len(out):
@@ -423,6 +436,35 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
             ws.append(0x8000)
             ws.extend([0x0000] * (slot_w - len(ws)))
             out[off : off + slot_w * 2] = struct.pack(f"<{slot_w}H", *ws)
+            j_hits += 1
+
+    # Short race table in BOOT.BIN (0x1C11D8..0x1C13A0, 4-word jis_LE slots)
+    short_races_jp = {
+        "造魔": "Gol",
+        "魔人": "Fnd",
+        "令嬢": "Ldy",
+        "物質": "Mat",
+        "幽鬼": "Ght",
+        "外道": "Fol",
+        "悪霊": "Wrt",
+        "鬼女": "Fem",
+        "邪鬼": "Jak",
+        "怨霊": "Spc",
+        "堕天使": "Fln",
+        "英雄": "Hro",
+        "魔王": "Tyr",
+        "破壊神": "Fry",
+        "魔神": "Dty",
+        "勇者": "Chm",
+    }
+    for off in range(0x1C11D8, 0x1C13A0, 8):
+        ws = struct.unpack_from("<4H", out, off)
+        jp = "".join(bp.JIS_TO_CHAR.get(w, "") for w in ws if w not in (0, 0x8000))
+        if jp in short_races_jp:
+            en = short_races_jp[jp]
+            ews = [bp.encode_char(ch) for ch in en][:3] + [0x8000]
+            ews.extend([0x0000] * (4 - len(ews)))
+            out[off : off + 8] = struct.pack("<4H", *ews)
             j_hits += 1
 
     return bytes(out), s_hits, j_hits
