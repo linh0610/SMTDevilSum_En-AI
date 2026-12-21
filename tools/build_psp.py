@@ -9,12 +9,14 @@ Encodes English text using standard JIS X 0208 linear indices (w = (ku-1)*94 + (
 so no BOOT.BIN executable patching is required for the initial playable build.
 """
 import argparse
+import csv
 import glob
 import json
 import os
 import re
 import struct
 import shutil
+import sys
 import unicodedata
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -288,10 +290,153 @@ def rebuild_eve(blob, exact, loose, max_cols=20):
     return out, n_tr, n_orig, new_size
 
 
-def rebuild_regdata(data, saturn_dir):
+def load_sat_tbl(saturn_dir):
+    sat_tbl_path = os.path.join(os.path.dirname(saturn_dir), "table", "font16.tbl")
+    sat_tbl = {}
+    if os.path.exists(sat_tbl_path):
+        for line in open(sat_tbl_path, encoding="utf-8"):
+            if "=" in line:
+                k, v = line.rstrip("\r\n").split("=", 1)
+                sat_tbl[int(k, 16)] = v
+    return sat_tbl
+
+
+def dec_sat(blob, sat_tbl, start=0, max_bytes=None):
+    out = []
+    i = start
+    end = len(blob) if max_bytes is None else min(len(blob), start + max_bytes)
+    while i + 1 < end:
+        w = struct.unpack_from(">H", blob, i)[0]
+        i += 2
+        if w == 0x8000:
+            break
+        elif w == 0x8001:
+            out.append("[NL]")
+        elif w == 0x8002:
+            out.append("[CLR]")
+        elif w == 0x8003:
+            out.append("[WAIT]")
+        elif w >= 0x8000:
+            out.append(f"[{w:04X}]")
+        else:
+            out.append(sat_tbl.get(w, f"<{w:04X}>"))
+    return "".join(out)
+
+
+def encode_sat_char(ch):
+    if ch == " " or ch == "\u3000":
+        return 0x0000
+    if "0" <= ch <= "9":
+        return 0x0001 + (ord(ch) - ord("0"))
+    if "A" <= ch <= "Z":
+        return 0x000B + (ord(ch) - ord("A"))
+    if "a" <= ch <= "z":
+        return 0x0025 + (ord(ch) - ord("a"))
+    punct = {
+        "-": 0x00AD, "−": 0x00AD, "–": 0x00AD, "—": 0x00AD,
+        "・": 0x00AE, ":": 0x00AF, ".": 0x00B0, "‘": 0x00B1,
+        "'": 0x00B2, "’": 0x00B2, '"': 0x00B2, "!": 0x00B3,
+        "?": 0x00B4, "$": 0x00B6, "&": 0x00B7, "♂": 0x00B8,
+        "♀": 0x00B9, "#": 0x00BA, "↑": 0x00BC, "→": 0x00BD,
+        "↓": 0x00BE, "←": 0x00BF, "￥": 0x00C0, ">": 0x00C5,
+        "/": 0x00C6, ",": 0x00C7, "~": 0x00C8, "〜": 0x00C8,
+        "<": 0x00C9, "(": 0x00CA, ")": 0x00CB,
+    }
+    return punct.get(ch, 0x0000)
+
+
+def encode_sat_words(text, max_words=None):
+    words = []
+    for tok in TAG_RE.split(text):
+        if not tok:
+            continue
+        if tok in TAG_TO_WORD:
+            words.append(TAG_TO_WORD[tok])
+        elif tok == "[NAME]":
+            words.append(0x8023)
+        elif re.fullmatch(r"\[[0-9A-Fa-f]{4}\]", tok):
+            words.append(int(tok[1:-1], 16))
+        else:
+            for ch in tok:
+                words.append(encode_sat_char(ch))
+    if max_words is not None and len(words) > max_words - 1:
+        words = words[: max_words - 1]
+    words.append(0x8000)
+    return struct.pack(f">{len(words)}H", *words)
+
+
+def encode_sat_fixed(text, rec_size):
+    max_words = rec_size // 2
+    enc = encode_sat_words(text, max_words=max_words)
+    if len(enc) < rec_size:
+        enc += b"\x00" * (rec_size - len(enc))
+    return enc[:rec_size]
+
+
+def rebuild_mdt(blob, exact, loose, sat_tbl):
+    """Rebuild a u16-pointer MDT table (0x400 header + sat_tbl strings)."""
+    ptrs = []
+    for p in range(0, 0x400, 2):
+        v = struct.unpack_from(">H", blob, p)[0]
+        if v == 0xFFFF:
+            break
+        ptrs.append(v)
+    orig_to_new = {}
+    msg_buf = bytearray()
+    hits = 0
+    for p in ptrs:
+        if p in orig_to_new:
+            continue
+        orig_to_new[p] = len(msg_buf) // 2
+        jp = dec_sat(blob, sat_tbl, 0x400 + p * 2)
+        en = exact.get(norm_strict(jp)) or loose.get(norm_loose(jp))
+        if en:
+            msg_buf.extend(encode_sat_words(en))
+            hits += 1
+        else:
+            # Copy original bytes verbatim
+            start = 0x400 + p * 2
+            end = start
+            while end + 1 < len(blob):
+                w = struct.unpack_from(">H", blob, end)[0]
+                end += 2
+                if w == 0x8000:
+                    break
+            msg_buf.extend(blob[start:end])
+    out = bytearray(blob[:0x400])
+    for i, p in enumerate(ptrs):
+        struct.pack_into(">H", out, i * 2, orig_to_new[p])
+    out.extend(msg_buf)
+    if len(out) & 1:
+        out.append(0)
+    return out, hits, len(set(ptrs))
+
+
+def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
     entries = unpack_pack(data)
     font_chars = entries[29].decode("utf-8")
     char_to_tile = {c: i for i, c in enumerate(font_chars)}
+    sat_tbl = load_sat_tbl(saturn_dir)
+
+    # Import Saturn's rule-based item/spell description translator
+    sat_tools = os.path.join(os.path.dirname(saturn_dir), "tools")
+    tr_desc_fn = None
+    if os.path.isdir(sat_tools):
+        if sat_tools not in sys.path:
+            sys.path.insert(0, sat_tools)
+        try:
+            import tr_desc_rules
+            tr_desc_fn = tr_desc_rules.translate
+        except Exception:
+            tr_desc_fn = None
+
+    # Load Saturn database.csv for 1-to-1 index-matched ITEMNAME / MAGNAME names
+    csv_db = os.path.join(os.path.dirname(saturn_dir), "csv", "database.csv")
+    csv_rows = {}
+    if os.path.exists(csv_db):
+        with open(csv_db, encoding="utf-8") as cf:
+            for r in csv.DictReader(cf):
+                csv_rows.setdefault(r["file"], []).append(r)
 
     def encode_name_8bit(text):
         tiles = []
@@ -354,44 +499,117 @@ def rebuild_regdata(data, saturn_dir):
             reg7[i : i + 8] = encode_name_8bit(char_map[jp])
     entries[7] = reg7
 
-    # Load Saturn font16.tbl for decoding ITEMNAME/MAGNAME kanji
-    sat_tbl_path = os.path.join(os.path.dirname(saturn_dir), "table", "font16.tbl")
-    sat_tbl = {}
-    if os.path.exists(sat_tbl_path):
-        for line in open(sat_tbl_path, encoding="utf-8"):
-            if "=" in line:
-                k, v = line.rstrip("\r\n").split("=", 1)
-                sat_tbl[int(k, 16)] = v
-
-    # ITEMNAME (reg[4]): 287 x 0x68 bytes
+    # ITEMNAME (reg[4]): 287 x 0x68 bytes (names by CSV index/text + rule-translated descs preserving PSP stats!)
     item_tr = json.load(open(os.path.join(saturn_dir, "names_items.json"), encoding="utf-8"))
     item_norm = {norm_loose(k): v for k, v in item_tr.items()}
-    item_hits = 0
+    it_csv = csv_rows.get("ITEMNAME.DAT", [])
+    item_n_hits = 0
+    item_d_hits = 0
     reg4 = bytearray(entries[4])
-    for i in range(0, len(reg4), 0x68):
-        words = struct.unpack_from(">8H", reg4, i + 4)
-        jp = "".join(sat_tbl.get(w, font_chars[w] if w < len(font_chars) else "") for w in words).strip(" 　")
-        en = item_norm.get(norm_loose(jp))
-        if en:
-            reg4[i + 4 : i + 20] = encode_name_16bit(en)
-            item_hits += 1
+    for rec_idx in range(len(reg4) // 0x68):
+        off = rec_idx * 0x68
+        words = struct.unpack_from(">8H", reg4, off + 4)
+        jp_name = "".join(sat_tbl.get(w, "") for w in words).strip(" 　")
+        en_name = item_norm.get(norm_loose(jp_name))
+        if not en_name and rec_idx * 2 < len(it_csv):
+            en_name = it_csv[rec_idx * 2].get("english", "")
+        if en_name:
+            reg4[off + 4 : off + 20] = encode_name_16bit(en_name)
+            item_n_hits += 1
+        jp_desc = dec_sat(reg4, sat_tbl, off + 20, 84).strip()
+        en_desc = None
+        if jp_desc and tr_desc_fn:
+            try:
+                cand = tr_desc_fn(jp_desc)
+                if cand and cand != jp_desc and not any("\u3040" <= c <= "\u9fff" for c in cand):
+                    en_desc = cand
+            except Exception:
+                pass
+        if not en_desc and rec_idx * 2 + 1 < len(it_csv):
+            en_desc = it_csv[rec_idx * 2 + 1].get("english", "")
+        if en_desc:
+            reg4[off + 20 : off + 0x68] = encode_sat_fixed(en_desc, 84)
+            item_d_hits += 1
     entries[4] = reg4
 
     # MAGNAME (reg[5]): 255 x 0x68 bytes
     mag_tr = json.load(open(os.path.join(saturn_dir, "names_spells.json"), encoding="utf-8"))
     mag_norm = {norm_loose(k): v for k, v in mag_tr.items()}
-    mag_hits = 0
+    mg_csv = csv_rows.get("MAGNAME.DAT", [])
+    mag_n_hits = 0
+    mag_d_hits = 0
     reg5 = bytearray(entries[5])
-    for i in range(0, len(reg5), 0x68):
-        words = struct.unpack_from(">8H", reg5, i + 4)
-        jp = "".join(sat_tbl.get(w, font_chars[w] if w < len(font_chars) else "") for w in words).strip(" 　")
-        en = mag_norm.get(norm_loose(jp))
-        if en:
-            reg5[i + 4 : i + 20] = encode_name_16bit(en)
-            mag_hits += 1
+    for rec_idx in range(len(reg5) // 0x68):
+        off = rec_idx * 0x68
+        words = struct.unpack_from(">8H", reg5, off + 4)
+        jp_name = "".join(sat_tbl.get(w, "") for w in words).strip(" 　")
+        en_name = mag_norm.get(norm_loose(jp_name))
+        if not en_name and rec_idx * 2 < len(mg_csv):
+            en_name = mg_csv[rec_idx * 2].get("english", "")
+        if en_name:
+            reg5[off + 4 : off + 20] = encode_name_16bit(en_name)
+            mag_n_hits += 1
+        jp_desc = dec_sat(reg5, sat_tbl, off + 20, 84).strip()
+        en_desc = None
+        if jp_desc and tr_desc_fn:
+            try:
+                cand = tr_desc_fn(jp_desc)
+                if cand and cand != jp_desc and not any("\u3040" <= c <= "\u9fff" for c in cand):
+                    en_desc = cand
+            except Exception:
+                pass
+        if not en_desc and rec_idx * 2 + 1 < len(mg_csv):
+            en_desc = mg_csv[rec_idx * 2 + 1].get("english", "")
+        if en_desc:
+            reg5[off + 20 : off + 0x68] = encode_sat_fixed(en_desc, 84)
+            mag_d_hits += 1
     entries[5] = reg5
 
-    print(f"regdata.bin: DVLNAME={dvl_hits}/319  ITEMNAME={item_hits}/287  MAGNAME={mag_hits}/255")
+    def apply_fixed_table(idx, rec_size, tr_map, label):
+        buf = bytearray(entries[idx])
+        n = len(buf) // rec_size
+        hits = 0
+        for i in range(n):
+            jp = dec_sat(buf, sat_tbl, i * rec_size, rec_size).strip()
+            en = tr_map.get(jp) or tr_map.get(norm_strict(jp)) or tr_map.get(norm_loose(jp))
+            if en:
+                buf[i * rec_size : (i + 1) * rec_size] = encode_sat_fixed(en, rec_size)
+                hits += 1
+        entries[idx] = buf
+        return f"{label}={hits}/{n}"
+
+    # Help & spell-cast tables
+    tr_dir_psp = os.path.join(REPO_ROOT, "translations")
+    def load_local_map(fn):
+        p = os.path.join(tr_dir_psp, fn)
+        if not os.path.exists(p):
+            return {}
+        d = json.load(open(p, encoding="utf-8"))
+        out = {}
+        for k, v in d.items():
+            if v:
+                out[k] = v
+                out[norm_strict(k)] = v
+                out[norm_loose(k)] = v
+        return out
+
+    s_btl_help = apply_fixed_table(13, 44, {**(exact or {}), **(loose or {})}, "BTL_HELP")
+    s_normhelp = apply_fixed_table(14, 84, load_local_map("psp_normhelp.json"), "NORMHELP")
+    s_spellmsg = apply_fixed_table(27, 84, load_local_map("psp_spellmsg.json"), "SPELL_MSG")
+    s_titlehelp = apply_fixed_table(30, 84, load_local_map("psp_titlehelp.json"), "TITLE_HELP")
+
+    # MDT tables: BUTU_SRF (reg[17]) and BTL_SRF (reg[19])
+    entries[17], butu_h, butu_n = rebuild_mdt(entries[17], exact or {}, loose or {}, sat_tbl)
+    entries[19], btl_h, btl_n = rebuild_mdt(entries[19], exact or {}, loose or {}, sat_tbl)
+
+    print(
+        f"regdata.bin: DVLNAME={dvl_hits}/319  ITEMNAME={item_n_hits}/287(desc:{item_d_hits})  "
+        f"MAGNAME={mag_n_hits}/255(desc:{mag_d_hits})"
+    )
+    print(
+        f"             {s_btl_help}  {s_normhelp}  {s_spellmsg}  {s_titlehelp}  "
+        f"BUTU_SRF={butu_h}/{butu_n}  BTL_SRF={btl_h}/{btl_n}"
+    )
     return repack_pack(entries)
 
 
@@ -516,7 +734,7 @@ def main():
 
     print(f"EVE total: translated={total_tr}, untouched={total_orig}, u16_overflow={overflow}")
     new_eve = repack_pack(eve_entries)
-    new_reg = rebuild_regdata(reg_raw, args.saturn_tr)
+    new_reg = rebuild_regdata(reg_raw, args.saturn_tr, exact=exact, loose=loose)
     print(f"eve_files.bin: {len(eve_raw)} -> {len(new_eve)} bytes")
     print(f"regdata.bin:   {len(reg_raw)} -> {len(new_reg)} bytes")
 
