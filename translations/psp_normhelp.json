@@ -1,5 +1,5 @@
 {
-  "このアイテムは呪われています[NL]装備しているので捨てられません": "Item is cursed.[NL]Cannot discard while equipped.",
+  "このアイテムは呪われています[NL]装備しているので捨てられません": "Cursed item.[NL]Unequip to discard.",
   "＜魔法＞[NL]   人間・仲魔の魔法を使用": "<Magic>[NL]Use human or demon spells.",
   "移動元のポジションを選択して下さい": "Select position to move from.",
   "移動先のポジションを選択して下さい": "Select destination position.",
@@ -20,7 +20,7 @@
   "装備できません": "Cannot equip.",
   "呪われているので装備を変更できません": "Cursed; cannot change gear.",
   "装備するアイテムを選択して下さい": "Select an item to equip.",
-  "＜パーティー属性・エラー＞[NL]パーティー属性と異なる属性の仲魔を選択中": "<Alignment Error>[NL]Demon alignment differs.",
+  "＜パーティー属性・エラー＞[NL]パーティー属性と異なる属性の仲魔を選択中": "<Alignment Error>[NL]Alignment mismatch.",
   "＜COMP＞[NL]COMPの機能を使用します": "<COMP>[NL]Use COMP functions.",
   "＜魔法＞[NL]人間・仲魔の魔法を使用します": "<Magic>[NL]Use human or demon spells.",
   "＜アイテム＞[NL]アイテムを使用・破棄・贈与します": "<Item>[NL]Use, discard, or give items.",

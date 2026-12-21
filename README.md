@@ -18,6 +18,14 @@ English fan translation toolkit and patch project for ***Shin Megami Tensei: Dev
   - `reg[7]`: Default character names (`6 × 8` bytes, 1 byte per tile via `reg[29]`)
   - `reg[29]`: UTF-8 glyph character table (`1,539` chars)
 
+## Android (PPSSPP) & Save Compatibility
+`PARAM.SFO` is untouched (`DISC_ID = ULJM05053`), so the patched English ISO is **100% save-compatible** with your Japanese PSP save files (Windows PPSSPP, Android PPSSPP, and real PSP hardware).
+
+1. Install **PPSSPP** on Android.
+2. Copy `build/devil_summoner_en.iso` (or convert to `.chd` with `chdman createdvd -i devil_summoner_en.iso -o devil_summoner_en.chd`) to your phone's ROMs folder.
+3. Copy your existing save folder `PSP/SAVEDATA/ULJM05053/` to the same path inside your Android PPSSPP folder (e.g. `Documents/PPSSPP/PSP/SAVEDATA/ULJM05053/`).
+4. Load the patched ISO in PPSSPP — your existing saves appear immediately.
+
 ## Build
 ```powershell
 git clone https://github.com/second-save/devil-summoner-en.git

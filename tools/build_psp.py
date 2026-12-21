@@ -334,7 +334,7 @@ def encode_sat_char(ch):
         return 0x0025 + (ord(ch) - ord("a"))
     punct = {
         "-": 0x00AD, "−": 0x00AD, "–": 0x00AD, "—": 0x00AD,
-        "・": 0x00AE, ":": 0x00AF, ".": 0x00B0, "‘": 0x00B1,
+        "・": 0x00AE, ":": 0x00AF, ";": 0x00AF, ".": 0x00B0, "‘": 0x00B1,
         "'": 0x00B2, "’": 0x00B2, '"': 0x00B2, "!": 0x00B3,
         "?": 0x00B4, "$": 0x00B6, "&": 0x00B7, "♂": 0x00B8,
         "♀": 0x00B9, "#": 0x00BA, "↑": 0x00BC, "→": 0x00BD,
@@ -363,6 +363,58 @@ def encode_sat_words(text, max_words=None):
         words = words[: max_words - 1]
     words.append(0x8000)
     return struct.pack(f">{len(words)}H", *words)
+
+
+def compact_desc(text, max_len=41):
+    """Compact item/spell descriptions so they fit cleanly in fixed 84-byte (41-word) records."""
+    if len(text.replace("[NL]", "X")) <= max_len:
+        return text
+    s = text
+    repls = [
+        ("Attack spell ", "Atk "),
+        ("Healing spell ", "Heal "),
+        ("Support spell ", "Supp "),
+        ("Curse spell ", "Curse "),
+        ("Ailment spell ", "Ailm "),
+        ("Recovery spell ", "Heal "),
+        ("Special spell ", "Spec "),
+        (" damage to ", " dmg: "),
+        ("one foe, multiple hits", "1 foe, multi"),
+        ("one foe", "1 foe"),
+        ("several foes", "multi foes"),
+        ("one row", "1 row"),
+        ("all foes", "all"),
+        ("all allies", "party"),
+        ("one ally", "1 ally"),
+        ("Usable from back row", "Back row OK"),
+        ("front/back ", "F/B "),
+        ("front ", "F "),
+        ("back ", "B "),
+        ("Inflicts ", "+"),
+        (" / ", "/"),
+        (" hits", "x"),
+        (" hit", "x"),
+        ("Pow ", "Pw "),
+        ("Atk ", "At "),
+        ("Hit ", "Ht "),
+        ("Def ", "Df "),
+        ("Evd ", "Ev "),
+        ("Mag ", "Mg "),
+        (" with ", " w/"),
+        (" and ", " & "),
+        ("chance of ", ""),
+        ("Restores ", "Heal "),
+        ("Cures ", "Cure "),
+        ("Revives ", "Rev "),
+    ]
+    for old, new in repls:
+        if len(s.replace("[NL]", "X")) <= max_len:
+            break
+        s = s.replace(old, new)
+    if len(s.replace("[NL]", "X")) > max_len:
+        # Collapse spaces around slashes / colons
+        s = s.replace(": ", ":").replace("  ", " ")
+    return s
 
 
 def encode_sat_fixed(text, rec_size):
@@ -528,6 +580,7 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
         if not en_desc and rec_idx * 2 + 1 < len(it_csv):
             en_desc = it_csv[rec_idx * 2 + 1].get("english", "")
         if en_desc:
+            en_desc = compact_desc(en_desc, max_len=(84 // 2) - 1)
             reg4[off + 20 : off + 0x68] = encode_sat_fixed(en_desc, 84)
             item_d_hits += 1
     entries[4] = reg4
@@ -561,6 +614,7 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
         if not en_desc and rec_idx * 2 + 1 < len(mg_csv):
             en_desc = mg_csv[rec_idx * 2 + 1].get("english", "")
         if en_desc:
+            en_desc = compact_desc(en_desc, max_len=(84 // 2) - 1)
             reg5[off + 20 : off + 0x68] = encode_sat_fixed(en_desc, 84)
             mag_d_hits += 1
     entries[5] = reg5
