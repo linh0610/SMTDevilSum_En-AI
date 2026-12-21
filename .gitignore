@@ -1,0 +1,28 @@
+# Game images and extracted copyrighted data (NEVER commit)
+*.chd
+*.iso
+*.cso
+*.bin
+*.BIN
+*.prx
+*.pmf
+*.eve
+*.EVE
+*.dat
+*.DAT
+*.fon
+*.FON
+work/
+build/
+extracted/
+tools_tmp/
+
+# Cloned upstream Saturn repo (referenced separately)
+devil-summoner-en/
+
+# Python / OS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db
