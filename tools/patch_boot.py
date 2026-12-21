@@ -322,6 +322,109 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
             out[off : off + slot_w * 2] = struct.pack(f"<{slot_w}H", *ws)
             j_hits += 1
 
+    # Gouma-Den / Fusion / Compendium button labels (sat_LE with 0x8000 end)
+    goumaden_button_patches = {
+        0x1C1D24: ("By LAW", 16),
+        0x1C1D44: ("By CHAOS", 16),
+        0x1C1D64: ("Lv High", 16),
+        0x1C1D84: ("Lv Low", 16),
+        0x1C1DA4: ("By Race", 16),
+        0x1C1DC4: ("Reg.", 6),
+        0x1C1EF0: ("Saved Data", 16),
+        0x1C1F10: ("Current Stats", 16),
+        0x1C1F30: ("Register", 16),
+    }
+    for off, (label, slot_w) in goumaden_button_patches.items():
+        if off + slot_w * 2 <= len(out):
+            ws = [bp.encode_sat_char(ch) for ch in label][: slot_w - 1]
+            ws.append(0x8000)
+            ws.extend([0x0000] * (slot_w - len(ws)))
+            out[off : off + slot_w * 2] = struct.pack(f"<{slot_w}H", *ws)
+            s_hits += 1
+
+    # Gouma-Den / Fusion / Compendium / Equip stat labels (jis_LE with exact slot lengths)
+    goumaden_jis_patches = {
+        0x1C1460: ("1st demon?", 12),
+        0x1C1478: ("2nd demon?", 13),
+        0x1C1494: ("Offer Dolly Kadmon", 14),
+        0x1C14B0: ("Fuse them?", 11),
+        0x1C14C8: ("Not enough demons", 15),
+        0x1C14E8: ("Not enough swords", 14),
+        0x1C1504: ("Which demon?", 14),
+        0x1C1520: ("Start change?", 11),
+        0x1C1538: ("Which recipe?", 15),
+        0x1C1558: ("No fusion result", 15),
+        0x1C1578: ("What now?", 8),
+        0x1C1588: ("Recipe:", 8),
+        0x1C1598: ("Items full", 12),
+        0x1C15B2: ("Costs MAG.", 12),
+        0x1C15CA: ("OK?", 5),
+        0x1C15D6: ("summoned.", 7),
+        0x1C15E6: ("MAG needed", 11),
+        0x1C15FC: ("Not enough MAG", 15),
+        0x1C161C: ("Allies full.", 14),
+        0x1C1638: ("Already have one.", 19),
+        0x1C1660: ("Level too low.", 16),
+        0x1C1978: ("Type:", 4),
+        0x1C1980: ("Sex:", 4),
+        0x1C1988: ("Elem:", 4),
+        0x1C1990: ("Atk", 4),
+        0x1C199C: ("Hit", 3),
+        0x1C19A8: ("Def", 4),
+        0x1C19B4: ("Evd", 3),
+        0x1C19C0: ("Eff.", 5),
+        0x1C19CC: ("Wpn", 3),
+        0x1C19D4: ("Arm", 3),
+        0x1C19DC: ("Both", 5),
+        0x1C19E8: ("M", 4),
+        0x1C19F0: ("F", 4),
+        0x1C1A04: ("Norm", 5),
+        0x1C1A10: ("Fire", 4),
+        0x1C1A1C: ("Ice", 4),
+        0x1C1A28: ("Elec", 4),
+        0x1C1A34: ("Frc", 4),
+        0x1C1A40: ("Psy", 4),
+        0x1C1A4C: ("Mind", 4),
+        0x1C1A58: ("Phys", 4),
+        0x1C1A64: ("E/Fr", 6),
+        0x1C1A70: ("F/Ic", 6),
+        0x1C1A7C: ("Swd", 4),
+        0x1C1A88: ("Gun", 4),
+        0x1C1A94: ("RpM", 4),
+        0x1C1AA0: ("RpP", 4),
+        0x1C1AAC: ("RpMag", 6),
+        0x1C1AB8: ("DrF", 3),
+        0x1C1AC4: ("DrI", 3),
+        0x1C1AD0: ("DrE", 3),
+        0x1C1ADC: ("Lgt", 4),
+        0x1C1AE8: ("Drk", 4),
+        0x1C1AF4: ("All", 4),
+        0x1C1C00: ("View whose status?", 14),
+        0x1C1C1C: ("Normal 2-Fusion", 16),
+        0x1C1C3C: ("Normal 3-Fusion", 16),
+        0x1C1C5C: ("Dark 2-Fusion", 16),
+        0x1C1C7C: ("Dark 3-Fusion", 16),
+        0x1C1DDC: ("None to register.", 17),
+        0x1C1E00: ("Differs from log:", 13),
+        0x1C1E1A: ("These demons.", 9),
+        0x1C1E2C: ("Register?", 10),
+        0x1C1E40: ("All", 5),
+        0x1C1E4C: ("Register all?", 13),
+        0x1C1E68: ("All saved.", 10),
+        0x1C1E7C: ("Entry exists;", 18),
+        0x1C1EA0: ("Overwrite?", 11),
+        0x1C1EB8: ("Data saved.", 13),
+        0x1C1ED4: ("Gray", 3),
+        0x1C1EDC: ("...Stat drop", 9),
+    }
+    for off, (label, slot_w) in goumaden_jis_patches.items():
+        if off + slot_w * 2 <= len(out):
+            ws = [bp.encode_char(ch) for ch in label][: slot_w - 1]
+            ws.append(0x8000)
+            ws.extend([0x0000] * (slot_w - len(ws)))
+            out[off : off + slot_w * 2] = struct.pack(f"<{slot_w}H", *ws)
+            j_hits += 1
+
     return bytes(out), s_hits, j_hits
 
 
