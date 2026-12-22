@@ -714,12 +714,21 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
     s_biohelp = apply_fixed_table(28, 84, load_local_map("psp_biohelp.json"), "BIO_HELP")
     s_titlehelp = apply_fixed_table(30, 84, load_local_map("psp_titlehelp.json"), "TITLE_HELP")
 
+    # Tighten FONT16 (reg[0]) Latin glyphs using PixelOperator centered in 10px cell
+    try:
+        import tighten_font
+        entries[0], n_glyphs = tighten_font.tighten_font_bytes(entries[0], cell_w=10)
+        if n_glyphs:
+            print(f"FONT16 (reg[0]): rendered {n_glyphs} PixelOperator glyphs (cell_w=10px)")
+    except Exception as e:
+        print(f"FONT16 tightener skipped: {e}")
+
     # MDT tables: keep original byte sizes so regdata.bin stays 100% IN-PLACE at LBA 51456
     entries[17], butu_h, butu_n = rebuild_mdt(
-        entries[17], exact or {}, loose or {}, sat_tbl, max_cols=20, max_lines=2, max_bytes=len(entries[17])
+        entries[17], exact or {}, loose or {}, sat_tbl, max_cols=28, max_lines=2, max_bytes=len(entries[17])
     )
     entries[19], btl_h, btl_n = rebuild_mdt(
-        entries[19], exact or {}, loose or {}, sat_tbl, max_cols=11, max_lines=2, max_bytes=len(entries[19])
+        entries[19], exact or {}, loose or {}, sat_tbl, max_cols=16, max_lines=2, max_bytes=len(entries[19])
     )
 
     print(
@@ -840,7 +849,7 @@ def main():
     for idx, blob in enumerate(eve_entries):
         if len(blob) != 0x12000:
             continue
-        new_blob, n_tr, n_orig, new_size = rebuild_eve(blob, exact, loose, max_cols=20)
+        new_blob, n_tr, n_orig, new_size = rebuild_eve(blob, exact, loose, max_cols=28)
         total_tr += n_tr
         total_orig += n_orig
         flag = ""

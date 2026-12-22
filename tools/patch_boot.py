@@ -467,6 +467,29 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
             out[off : off + 8] = struct.pack("<4H", *ews)
             j_hits += 1
 
+    # Patch all 27 verified X-cursor advance instructions (addiu rX, rX, 16 -> 10)
+    # right after jal draw_glyph_2 (0x0C003266) so Latin letters sit cleanly together.
+    x_adv_addrs = [
+        0x02DB5C, 0x030644, 0x03078C, 0x030C74, 0x030DCC, 0x032B48,
+        0x03969C, 0x039B1C, 0x03A0A8, 0x03A574, 0x03D770, 0x03D7F0,
+        0x03D878, 0x03E4D8, 0x03E5DC, 0x03EC30, 0x03ED50, 0x03EE38,
+        0x03EF14, 0x040B2C, 0x043CD0, 0x043DE0, 0x048D4C, 0x048DE8,
+        0x08621C, 0x096A74, 0x096B6C,
+    ]
+    x_adv_patched = 0
+    for addr in x_adv_addrs:
+        if addr + 4 <= len(out):
+            w = struct.unpack_from("<I", out, addr)[0]
+            op = w >> 26
+            rs = (w >> 21) & 31
+            rt = (w >> 16) & 31
+            imm = w & 0xFFFF
+            if op == 9 and rs == rt and rs not in (0, 29) and imm == 16:
+                struct.pack_into("<I", out, addr, (w & 0xFFFF0000) | 10)
+                x_adv_patched += 1
+    if verbose:
+        print(f"  [MIPS] patched {x_adv_patched}/{len(x_adv_addrs)} X-advance (16px -> 10px)")
+
     return bytes(out), s_hits, j_hits
 
 
