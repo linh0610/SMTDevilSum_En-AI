@@ -2,48 +2,137 @@
 
 English fan translation toolkit and patch project for ***Shin Megami Tensei: Devil Summoner* (PSP, Japan Asia)**.
 
-**No game data, ROMs, ISOs, or CHDs are included.** You must supply your own clean dump of `Shin Megami Tensei - Devil Summoner (Japan Asia)` (ISO SHA-1: `f5f129abbe3a44aadd07ea548314e9d51fc25ab3`, CRC32: `99ce4130`).
+**No game data, ROMs, ISOs, or CHDs are included.** You must supply your own clean dump of `Shin Megami Tensei - Devil Summoner (Japan Asia)` (ISO SHA-1: `F5F129ABBE3A44AADD07EA548314E9D51FC25AB3`, Size: `409,468,928` bytes, CRC32: `99ce4130`).
+
+---
 
 ## Latest Release (`v0.2`)
-- Download `SMTDevilSum_EN_v0.2.xdelta` from [Releases](https://github.com/linh0610/SMTDevilSum_En-AI/releases/tag/v0.2) (`382,221` bytes, no copyrighted game data included).
-- Apply to your clean JP ISO (`SHA-1: F5F129ABBE3A44AADD07EA548314E9D51FC25AB3`) with **Delta Patcher** or `xdelta3`:
+- Download **`SMTDevilSum_EN_v0.2.xdelta`** from [Releases](https://github.com/linh0610/SMTDevilSum_En-AI/releases/tag/v0.2) (`382,221` bytes / `0.36 MB`, SHA-1: `78925CF4A243BAE4D712BF5EB9FD25F6DD5CB4A4`).
+- Apply to your clean JP ISO (`SHA-1: F5F129ABBE3A44AADD07EA548314E9D51FC25AB3`) with **Delta Patcher**, **xdelta UI**, or `xdelta3`:
   ```powershell
   xdelta3 -d -s "Shin Megami Tensei - Devil Summoner (Japan Asia).iso" "SMTDevilSum_EN_v0.2.xdelta" "Shin Megami Tensei - Devil Summoner (EN).iso"
   ```
 - Output EN ISO SHA-1: `1DE5AE556F12F8C5BD2E893A6E2022117FD6F06B`
 
-## Documentation
-- [CHANGELOG.md](CHANGELOG.md) — release patch notes and hashes (`v0.1`, `v0.2`).
-- [docs/PROCESS.md](docs/PROCESS.md) — reverse-engineered PSP formats, pipeline, and verification.
-- [docs/DIFFICULTIES.md](docs/DIFFICULTIES.md) — obstacles encountered, root causes, and solutions.
-- [docs/ROADMAP.md](docs/ROADMAP.md) — prioritized next steps.
-
-## Credits & References
-- **Saturn English translation script & glossary**: [second-save/devil-summoner-en](https://github.com/second-save/devil-summoner-en) (10,029 translated strings, matching ~99% of the PSP `.EVE` dialogue files).
-- **Prior WIP PSP translation entry**: [Shin Megami Tensei: Devil Summoner - English Translation on romhack.ing](https://romhack.ing/database/content/entry/lBnxBLPnRF21TFZmhVUKdg/shin-megami-tensei-devil-summoner-english-translation) (EsperKnight / `cj_iwakura`).
-
-## PSP Format Notes
-- Pack archives (`eve_files.bin`, `regdata.bin`, `datapack.bin`, etc.) use: `u32 count` + `u32 sizes[count]`, 16-byte aligned entries, terminated with `PSPCHECK\r\n`.
-- `eve_files.bin`: 21 `.EVE` dialogue files matching the Saturn `0x4800` / `0x5000` layout, encoded as big-endian `u16` **JIS X 0208 linear indices** `w = (ku - 1) * 94 + (ten - 1)`.
-- `regdata.bin`:
-  - `reg[4]`: Item table (`287 × 0x68` bytes: `u32 flags`, `8 × u16` name, `u16` description)
-  - `reg[5]`: Spell table (`255 × 0x68` bytes: `u32 flags`, `8 × u16` name, `u16` description)
-  - `reg[6]`: Demon names (`319 × 8` bytes, 1 byte per tile via `reg[29]`)
-  - `reg[7]`: Default character names (`6 × 8` bytes, 1 byte per tile via `reg[29]`)
-  - `reg[29]`: UTF-8 glyph character table (`1,539` chars)
-
 ## Android (PPSSPP) & Save Compatibility
 `PARAM.SFO` is untouched (`DISC_ID = ULJM05053`), so the patched English ISO is **100% save-compatible** with your Japanese PSP save files (Windows PPSSPP, Android PPSSPP, and real PSP hardware).
 
 1. Install **PPSSPP** on Android.
-2. Copy `build/devil_summoner_en.iso` (or convert to `.chd` with `chdman createdvd -i devil_summoner_en.iso -o devil_summoner_en.chd`) to your phone's ROMs folder.
+2. Copy the patched `.iso` (or convert to `.chd` with `chdman createdvd -i game.iso -o game.chd`) to your phone's ROMs folder.
 3. Copy your existing save folder `PSP/SAVEDATA/ULJM05053/` to the same path inside your Android PPSSPP folder (e.g. `Documents/PPSSPP/PSP/SAVEDATA/ULJM05053/`).
-4. Load the patched ISO in PPSSPP — your existing saves appear immediately.
+4. Load the patched ISO from a fresh boot / normal save (avoid old savestates from before patching).
 
-## Build
+## Build from Source
 ```powershell
 git clone https://github.com/second-save/devil-summoner-en.git
 python tools/build_psp.py --iso "path/to/devil_summoner_jp.iso" --out "build/devil_summoner_en.iso"
 ```
+
+## Credits & References
+- **Saturn English translation script, glossary & `PixelOperator.ttf` (CC0)**: [second-save/devil-summoner-en](https://github.com/second-save/devil-summoner-en) (`10,029 / 10,029` translated strings).
+- **Prior WIP PSP translation entry**: [Shin Megami Tensei: Devil Summoner - English Translation on romhack.ing](https://romhack.ing/database/content/entry/lBnxBLPnRF21TFZmhVUKdg/shin-megami-tensei-devil-summoner-english-translation) (EsperKnight / `cj_iwakura`).
+
+---
+
+## Changelog
+
+### [v0.2] - 2026-12-21 — Tighter Readable Font (`10 px`) & Expanded Line Wrapping
+- **Patch**: `SMTDevilSum_EN_v0.2.xdelta` (`382,221` bytes, SHA-1 `78925CF4A243BAE4D712BF5EB9FD25F6DD5CB4A4`)
+- **Output EN ISO SHA-1**: `1DE5AE556F12F8C5BD2E893A6E2022117FD6F06B`
+- Replaced all 62 Latin/digit glyphs (`0-9`, `A-Z`, `a-z`) in `regdata.bin[0]` (`FONT16`) with crisp 1-bit `PixelOperator` (CC0) bitmaps centered in a 10 px cell (`tools/tighten_font.py`).
+- Patched all 27 verified MIPS X-cursor advance instructions (`addiu rX, rX, 16 → 10`) after `jal 0x0C003266` (`draw_glyph_2`) in `BOOT.BIN` / `EBOOT.BIN` so letters sit naturally close together.
+- Widened text wrapping to match `10 px` spacing: `.EVE` dialogue **28 chars/line × 3 lines/page**, `BUTU_SRF` **28 chars/line**, `BTL_SRF` **16 chars/line**.
+- Kept all 4 patched files 100% in-place at their original LBAs (`eve_files.bin`, `regdata.bin`, `BOOT.BIN`, `EBOOT.BIN`).
+
+### [v0.1] - 2026-12-21 — Initial Playable PSP English Patch (`.xdelta`)
+- **Patch**: `SMTDevilSum_EN_v0.1.xdelta` (`388,812` bytes, SHA-1 `6C30FC8E2F0EC0FC68B0A246D1B74D4B20AD5C32`)
+- **Output EN ISO SHA-1**: `A3702BB3BB652365BB16FF36449ED2EC50E33E73`
+- **`.EVE` dialogue (`eve_files.bin`)**: **10,204 / 10,204** unique messages ported from `second-save/devil-summoner-en` + **71** PSP-exclusive lines (`translations/psp_extra_eve.json`: Demon Compendium, Mystic Change, hidden agency room, Guan Yu sidequest, Hokuto/Nanto Seikun, EX Dungeon bosses David/Enoch/Leviathan/Squall).
+- **Strict box wrapping & 3-line auto-pagination** (`[WAIT][CLR]`) with reserved placeholder widths (0 overflows across 19,234 pages).
+- **`regdata.bin` (patched in-place at LBA `51456`, exact `248,592` bytes)**:
+  - `DVLNAME`: `319 / 319` · `CHARNAME`: `6 / 6`
+  - `ITEMNAME`: `287 / 287` names + `287 / 287` descriptions
+  - `MAGNAME`: `255 / 255` names + `255 / 255` descriptions
+  - `BTL_HELP`: `19 / 19` · `NORMHELP`: `57 / 57` · `SPELL_MSG`: `39 / 39` · `BIO_HELP`: `153 / 153` · `TITLE_HELP`: `6 / 6`
+  - `BUTU_SRF`: `90 / 144` · `BTL_SRF`: `253 / 363`
+- **`BOOT.BIN` / `EBOOT.BIN` (in-place)**: **523** embedded strings (`133 sat_LE + 390 jis_LE`) covering shop/MAG/clinic/bar buttons & descriptions, Gouma-Den/fusion/compendium menus, races, resistances, equipment stats, and field prompts.
+- Proper `font16.tbl` punctuation/symbol mappings (`+`, `−`, `=`, `%`, `|`, `×`, `÷`, `;`, `…`), `"1 hits" → "1 hit"` grammar fix, and compacted item/spell/help descriptions.
+- Preserved `PARAM.SFO` `DISC_ID = ULJM05053`.
+
+---
+
+## Development Process
+
+### Sources & Base ROM
+- **Clean PSP Dump**: `Shin Megami Tensei - Devil Summoner (Japan Asia).chd` extracted via `chdman extractdvd` (MAME 0.289) to `devil_summoner_jp.iso` (`409,468,928` bytes, SHA-1 `F5F129ABBE3A44AADD07EA548314E9D51FC25AB3`, `DISC_ID = ULJM05053`).
+- **Saturn English Script**: Cloned [second-save/devil-summoner-en](https://github.com/second-save/devil-summoner-en) (`10,029 / 10,029` translated strings, `csv/database.csv`, `csv/embedded.csv`, `table/font16.tbl`, `tools/tr_desc_rules.py`, and CC0 `table/fonts/PixelOperator.ttf`).
+- **Prior WIP PSP Entry**: Checked [romhack.ing](https://romhack.ing/database/content/entry/lBnxBLPnRF21TFZmhVUKdg/shin-megami-tensei-devil-summoner-english-translation) to confirm base ROM hash match. Downloads were behind a bot-verification check, so no patch file was downloaded.
+
+### Reverse-Engineered PSP File Formats
+- **Pack Archive Container**: `eve_files.bin`, `regdata.bin`, `datapack.bin`, `datatit.bin`, `statusw.bin`, `frame.bin`, and `savedata.bin` all use `u32 count` + `u32 sizes[count]`, 16-byte aligned header and entries, terminated with `b"PSPCHECK\r\n"`.
+- **`flwdat/eve_files.bin`**: 21 `.EVE` files matching Saturn's `0x4800` pointer table + `0x5000` message data layout (`0x12000` bytes each originally), encoded as big-endian `u16` **JIS X 0208 linear index** `w = (ku - 1) * 94 + (ten - 1)`. Match rate vs Saturn: **`10,124 / 10,204` (`99.22%`)** after normalizing `[8023]` ↔ `[NAME]`.
+- **`regdata.bin`**:
+
+| Entry | Size | Encoding | Purpose |
+|---|---:|---|---|
+| `reg[0]` | `59,904` B | 16×16 1bpp (`1,872` glyphs) | `FONT16` bitmap font |
+| `reg[4]` | `29,848` B | `sat_tbl` (`287 × 0x68`) | `ITEMNAME` (flags + 8×u16 name + 84B desc) |
+| `reg[5]` | `26,520` B | `sat_tbl` (`255 × 0x68`) | `MAGNAME` (flags + 8×u16 name + 84B desc) |
+| `reg[6]` | `2,552` B | 8-bit `reg[29]` (`319 × 8`) | `DVLNAME` (demon names) |
+| `reg[7]` | `48` B | 8-bit `reg[29]` (`6 × 8`) | `CHARNAME` (default names) |
+| `reg[13]` | `836` B | `sat_tbl` (`19 × 44`) | `BTL_HELP` |
+| `reg[14]` | `4,788` B | `sat_tbl` (`57 × 84`) | `NORMHELP` |
+| `reg[17]` | `4,586` B | `u16` ptrs + `0x400` `sat_tbl` | `BUTU_SRF` (gift/item refusal lines) |
+| `reg[19]` | `7,854` B | `u16` ptrs + `0x400` `sat_tbl` | `BTL_SRF` (in-battle quips) |
+| `reg[27]` | `3,276` B | `sat_tbl` (`39 × 84`) | Spell-cast & recovery messages |
+| `reg[28]` | `12,852` B | `sat_tbl` (`153 × 84`) | `BIO_HELP` (event/flag summary labels) |
+| `reg[29]` | `4,587` B | UTF-8 | 1,539-char glyph lookup table |
+| `reg[30]` | `504` B | `sat_tbl` (`6 × 84`) | Title menu help |
+
+- **`SYSDIR/BOOT.BIN` & `SYSDIR/EBOOT.BIN`**: `BOOT.BIN` is a decrypted PSP ELF (`2,404,599` bytes); replacing encrypted `EBOOT.BIN` with the patched decrypted ELF boots directly in PPSSPP and PSP CFW. Embedded UI strings appear in little-endian `sat_LE` and `jis_LE` (`>= 0x0EC000`). All 27 verified `addiu rX, rX, 16` instructions immediately after `jal 0x0C003266` (`draw_glyph_2`) advance `$a0` (X).
+
+### Build Pipeline
+1. `tools/find_unmatched.py` — compares all PSP `.EVE` messages against Saturn translations.
+2. `tools/tighten_font.py` — renders 62 crisp 1-bit `PixelOperator` glyphs (`0-9`, `A-Z`, `a-z`) into `regdata.bin[0]`, centered in a 10 px cell.
+3. `tools/patch_boot.py` — patches 523 embedded strings in-place (`133 sat_LE + 390 jis_LE`) and patches all 27 verified MIPS X-advance instructions (`16 px → 10 px`).
+4. `tools/build_psp.py` — wraps/paginates `.EVE` (`28 cols × 3 lines`), rebuilds `regdata.bin` at exact `248,592` bytes, patches `BOOT.BIN`/`EBOOT.BIN`, and writes everything in-place into the ISO.
+5. `xdelta3 -e -f -s jp.iso en.iso patch.xdelta` — generates the distributable `.xdelta` patch.
+
+### Verification
+- Round-trip decode checks on every patched file read back out of the rebuilt ISO.
+- Box-overflow audit (`tools/measure_boxes.py`) confirming 0 line/page overflows.
+- `PARAM.SFO` check confirming `ULJM05053` save ID is untouched.
+- Exact `xdelta3 -d` round-trip SHA-1 verification (`EN SHA1 == VER SHA1`).
+
+---
+
+## Technical Difficulties & Lessons Learned
+
+1. **Mixed text encodings**: The PSP port mixes four separate encodings (`.EVE` big-endian JIS linear, `regdata.bin` `font16.tbl` big-endian, 8-bit `reg[29]` UTF-8 table, and `BOOT.BIN` little-endian `sat_LE`/`jis_LE` + shifted button slots + UTF-8 save/load prompts). Solved with dedicated per-table encoders/decoders.
+2. **Silent `regdata.bin` LBA relocation bug**: Growing `regdata.bin` by ~6 KB appended it to LBA `199936`, causing the game in PPSSPP to show English dialogue (from in-place `eve_files.bin`) alongside Japanese demon/item/spell names (reading old `regdata.bin` at LBA `51456`). Solved by capping `rebuild_mdt()` with `max_bytes` so `regdata.bin` stays exact `248,592` bytes in-place at LBA `51456`.
+3. **Box overflows & multi-line pagination**: Initial wrapping produced 5–6 line pages inside 3-line boxes, ignored runtime placeholder expansion (`[8006]`, `[8007]`, `[8019]`, `[NAME]`), and left narrow 11-char `BTL_SRF` quips unwrapped. Solved with measured JP limits, reserved placeholder widths, hard-splitting, and `[WAIT][CLR]`/`[8010]` auto-pagination (**0 overflows**).
+4. **Missing punctuation & clipped descriptions**: Fixed-size 84-byte fields clipped longer descriptions; `encode_sat_char()` initially lacked `+`, proper minus `−` (`0x010D`), `=`, `%`, `|`, `;`, and `…`; `tr_desc_rules.py` produced `"1 hits"` and hit a `KeyError: '耐'` on one PSP item. Solved with `compact_desc()`, safe `database.csv` fallback, and proper `font16.tbl` symbol indices.
+5. **Wide 16 px full-width spacing ("far apart" text)**: Default `FONT16` left 6–10 px blank around narrow Latin glyphs. Solved with CC0 `PixelOperator` glyphs in `regdata.bin[0]` and 27 verified MIPS `addiu rX, rX, 16 → 10` patches in `BOOT.BIN`/`EBOOT.BIN`.
+6. **External & distribution constraints**: `romhack.ing` downloads are behind a bot-verification check (stopped cleanly, no bypass). Full copyrighted ISOs/CHDs are never uploaded to GitHub; releases distribute only `.xdelta` diffs. Native Android APK recompilation is out of scope — PPSSPP for Android with `ULJM05053` saves is the working solution.
+7. **Open issue — remaining Gouma-Den / Compendium UI**: Even with 523 `BOOT.BIN`/`EBOOT.BIN` patches and 0 remaining hits for `全書`, `登録`, or `魔晶` across all packs and `EBOOT.BIN`, Gouma-Den / Compendium UI was still reported in Japanese. A screenshot is needed to confirm whether those labels are drawn `MIG.00.1PSP` GIM textures or another runtime source.
+
+---
+
+## Roadmap (What's Next)
+
+### High Priority
+1. **Verify `v0.2` spacing in PPSSPP**: Check `10 px` X-advance across dialogue, battle menus, item/spell lists, and shops; dial to `9`, `11`, or `12 px` if needed.
+2. **Track down remaining Gouma-Den / Compendium UI**: Capture screenshots of any remaining Japanese labels and inspect `datapack.bin` / `statusw.bin` / `datatit.bin` (`MIG.00.1PSP` GIM textures) or missed `BOOT.BIN` slots.
+3. **Full `BUTU_SRF` (144/144) & `BTL_SRF` (363/363) coverage**: Currently capped at `90/144` and `254/363` to keep `regdata.bin` at exact `248,592` bytes in-place at LBA `51456`. Shorten/deduplicate entries or trace `regdata.bin`'s exact size reference in `BOOT.BIN` to safely expand it.
+
+### Medium Priority
+4. **True Variable-Width Font (VWF)**: Upgrade from fixed `10 px` advance to a per-glyph width table (like the Saturn VWF).
+5. **Line-polish & QA pass**: Fix the 1-char clip on `ITEM[240]` (`"full H"` → `"full HP"`), translate the 3 UTF-8 system save/load prompts in `BOOT.BIN` (`0x0EC46C..0x0EC4F0`), and playtest key story beats, shops, negotiation, Gouma-Den, and EX Dungeon bosses end-to-end.
+
+### Platform & Release
+6. **Android PPSSPP testing**: Verify the patched ISO (or `.chd`) and `PSP/SAVEDATA/ULJM05053/` save transfer on Android.
+7. **Cut `v0.3` / `v1.0` `.xdelta` release** once remaining Gouma-Den UI and PPSSPP visual QA are complete.
+
+---
 
 *Shin Megami Tensei* and *Devil Summoner* are trademarks of Atlus. This is an unofficial, non-commercial fan project.
