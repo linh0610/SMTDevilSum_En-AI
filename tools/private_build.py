@@ -11,7 +11,7 @@ import tempfile
 import build_psp as bp
 from city_map import patch_map
 from compact_battle import compact_table
-from menu_layout import patch_fusion_labels
+from menu_layout import patch_dialogue_spacing, patch_fusion_labels
 
 BASE_SHA1 = "1de5ae556f12f8c5bd2e893a6e2022117fd6f06b"
 PARTIAL_SHA1 = "24d644024f998fd71793dc2c715c7a6f50399681"
@@ -183,6 +183,7 @@ def main():
         for name in ("BOOT", "EBOOT"):
             path = f"/PSP_GAME/SYSDIR/{name}.BIN"
             image = bytearray(bp.read_iso_file(stream, path))
+            patch_dialogue_spacing(image)
             patch_fusion_labels(image)
             patch_map(image)
             changes[path] = image

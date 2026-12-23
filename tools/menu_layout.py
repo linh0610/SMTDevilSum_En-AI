@@ -21,3 +21,21 @@ def patch_fusion_labels(image):
     prompt = [encode_char(c) for c in "Choose:"] + [0xFFF2]
     struct.pack_into("<8H", image, 0x1C1578, *prompt)
     return len(labels)
+
+def patch_dialogue_spacing(image):
+    # These calls initialize EVE windows. t0 controls horizontal glyph advance,
+    # t1 controls line height. Choice rows advance three parallel X cursors.
+    call = struct.pack("<I", 0x0C01CE2A)
+    callers = []
+    for offset in range(8, 0xEC000, 4):
+        if image[offset:offset + 4] == call and struct.unpack_from("<I", image, offset-8)[0] == 0x2408000F:
+            callers.append(offset-8)
+    if not callers:
+        raise ValueError("Could not identify the EVE dialogue layout")
+    for offset in callers:
+        struct.pack_into("<I", image, offset, 0x2408000C)
+    for offset, original in ((0x762DC, 0x2442000F), (0x762E0, 0x2463000F), (0x762EC, 0x2631000F)):
+        if struct.unpack_from("<I", image, offset)[0] != original:
+            raise ValueError("Unexpected EVE choice layout")
+        struct.pack_into("<I", image, offset, (original & 0xffff0000) | 12)
+    return len(callers)

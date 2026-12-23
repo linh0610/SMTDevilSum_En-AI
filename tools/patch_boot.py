@@ -490,8 +490,9 @@ def patch_boot_bytes(boot_bytes, saturn_dir=None, verbose=False):
     if verbose:
         print(f"  [MIPS] patched {x_adv_patched}/{len(x_adv_addrs)} X-advance (16px -> 10px)")
 
-    from menu_layout import patch_fusion_labels
+    from menu_layout import patch_dialogue_spacing, patch_fusion_labels
     from city_map import patch_map
+    patch_dialogue_spacing(out)
     patch_map(out)
     s_hits += patch_fusion_labels(out)
     return bytes(out), s_hits, j_hits
