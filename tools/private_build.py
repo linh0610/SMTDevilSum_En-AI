@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import struct
+import sys
 import tempfile
 
 import build_psp as bp
@@ -142,6 +143,7 @@ def main():
     verify(args.base, BASE_SHA1)
     if args.find:
         import unicodedata
+        sys.stdout.reconfigure(errors="backslashreplace")
         with args.base.open("rb") as stream:
             banks = bp.unpack_pack(bp.read_iso_file(stream, EVE))
         for bank_id in BANKS:

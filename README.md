@@ -168,7 +168,7 @@ The city overview abbreviates the park, mountain, Yarai and hill labels to fit f
 
 ---
 
-## Technical Difficulties & Lessons Learned
+## Technical Difficulties & Lessons Learned through v0.2
 
 1. **Mixed text encodings**: The PSP port mixes four separate encodings (`.EVE` big-endian JIS linear, `regdata.bin` `font16.tbl` big-endian, 8-bit `reg[29]` UTF-8 table, and `BOOT.BIN` little-endian `sat_LE`/`jis_LE` + shifted button slots + UTF-8 save/load prompts). Solved with dedicated per-table encoders/decoders.
 2. **Silent `regdata.bin` LBA relocation bug**: Growing `regdata.bin` by ~6 KB appended it to LBA `199936`, causing the game in PPSSPP to show English dialogue (from in-place `eve_files.bin`) alongside Japanese demon/item/spell names (reading old `regdata.bin` at LBA `51456`). Solved by capping `rebuild_mdt()` with `max_bytes` so `regdata.bin` stays exact `248,592` bytes in-place at LBA `51456`.
@@ -180,7 +180,7 @@ The city overview abbreviates the park, mountain, Yarai and hill labels to fit f
 
 ---
 
-## Roadmap (What's Next)
+## Roadmap recorded at v0.2
 
 ### High Priority
 1. **Verify `v0.2` spacing in PPSSPP**: Check `10 px` X-advance across dialogue, battle menus, item/spell lists, and shops; dial to `9`, `11`, or `12 px` if needed.
