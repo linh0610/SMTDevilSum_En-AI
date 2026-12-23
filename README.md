@@ -115,6 +115,12 @@ The city overview abbreviates the park, mountain, Yarai and hill labels to fit f
 
 ### v0.4 — Status, Compendium and map labels
 
+| Compendium commands | Demon races in the Summon list |
+| --- | --- |
+| [![Compendium menu showing Register, Summon and Back](docs/screenshots/v0.4/compendium.png)](docs/screenshots/v0.4/compendium.png) | [![Summon list showing Flight, Fairy, Beast, Jirae and Night beside demon names](docs/screenshots/v0.4/races.png)](docs/screenshots/v0.4/races.png) |
+
+Captured in PPSSPP 1.20.4 for Windows. Select either screenshot to view it at full size.
+
 - Shortened the agency commands to fit their two columns.
 - Added English status graphics for characters and demons, including the stat graph, loyalty and traits.
 - Added English race labels and changed the fusion menu to Compendium, Register and Summon. Narrow two-cell fields use abbreviations.
