@@ -167,9 +167,22 @@ def main():
     with args.base.open("rb") as stream:
         original = bp.read_iso_file(stream, EVE)
         banks = bp.unpack_pack(original)
-        for bank_id in BANKS:
-            banks[bank_id] = rebuild(bank_id, banks[bank_id], donor[bank_id] if donor else None, edits)
-        archive = bp.repack_pack(banks)
+        if donor is None and not edits:
+            # A public overlay needs just one changed dialogue record. Preserve
+            # every other byte so the delta never has to carry relocated prose.
+            bank_id, slot = FUSE_SLOT
+            bank = banks[bank_id]
+            start = 0x5000 + 2 * pointers(bank)[slot]
+            old = bp.encode_message("Fuse demons")
+            if bank[start:start + len(old)] != old:
+                raise ValueError("Unexpected v0.2 fusion choice")
+            new = bp.encode_message("Fuse")
+            bank[start:start + len(new)] = new
+            archive = bp.repack_pack(banks)
+        else:
+            for bank_id in BANKS:
+                banks[bank_id] = rebuild(bank_id, banks[bank_id], donor[bank_id] if donor else None, edits)
+            archive = bp.repack_pack(banks)
         if len(archive) > len(original):
             raise ValueError("Dialogue exceeds the available in-place archive space. Shorten the private edits.")
         changes = {EVE: archive.ljust(len(original), b"\0")}

@@ -6,7 +6,22 @@ English fan translation toolkit and patch project for ***Shin Megami Tensei: Dev
 
 ---
 
-## Latest Release (`v0.2`)
+## Latest release (v0.3)
+
+Apply this **6,224-byte upgrade to the v0.2 English ISO**. If you are starting with a Japanese dump, follow the v0.2 instructions below first. [Download the v0.3 patch](https://github.com/linh0610/SMTDevilSum_En-AI/releases/download/v0.3/SMTDevilSum_EN_v0.3_from_v0.2.xdelta)
+
+```powershell
+xdelta3 -d -s "base-v02.iso" "SMTDevilSum_EN_v0.3_from_v0.2.xdelta" "Devil Summoner EN v0.3.iso"
+```
+
+| Check | Expected digest |
+|---|---|
+| Input v0.2 ISO (SHA-1) | `1de5ae556f12f8c5bd2e893a6e2022117fd6f06b` |
+| Downloaded patch (SHA-256) | `2994163a18add0ba3ceb8a983c1c840f2d04534f4b0c32b565e3ba3a5a81db0f` |
+| Patched v0.3 ISO (SHA-256) | `d989d73448fb31bac7007dbc0c60e5cd1bcc8285ee1440512b2aab38da0676cb` |
+
+## Prepare the v0.2 English base
+
 - Download **`SMTDevilSum_EN_v0.2.xdelta`** from [Releases](https://github.com/linh0610/SMTDevilSum_En-AI/releases/tag/v0.2) (`382,221` bytes / `0.36 MB`, SHA-1: `78925CF4A243BAE4D712BF5EB9FD25F6DD5CB4A4`).
 - Apply to your clean JP ISO (`SHA-1: F5F129ABBE3A44AADD07EA548314E9D51FC25AB3`) with **Delta Patcher**, **xdelta UI**, or `xdelta3`:
   ```powershell
@@ -97,6 +112,14 @@ The city overview abbreviates the park, mountain, Yarai and hill labels to fit f
 ---
 
 ## Changelog
+
+### v0.3 — Fusion, city map and demon responses
+
+- Victor's two-column menu now uses **Fuse**. The Gouma-Den fusion selector, help labels and prompt are in English.
+- The city overview uses short English labels. Default place names display as **Asahi** and **City Map**, and player-entered names are preserved.
+- Dialogue and choice text advances 12 pixels per character. Gift replies and battle quips cover all 144 and 363 original record offsets, including silent responses.
+- The public upgrade preserves the v0.2 event dialogue except for the shortened fusion choice. The private builder can import compatible patch 615 dialogue and your own edits. [Private build and patch export tutorial](https://github.com/linh0610/SMTDevilSum_En-AI#build-a-private-english-translation)
+- Verified the public patch by applying it to v0.2 and comparing the full output ISO byte for byte. The reported screens and live negotiation still need in-game visual review.
 
 ### [v0.2] - 2026-12-21 — Tighter Readable Font (`10 px`) & Expanded Line Wrapping
 - **Patch**: `SMTDevilSum_EN_v0.2.xdelta` (`382,221` bytes, SHA-1 `78925CF4A243BAE4D712BF5EB9FD25F6DD5CB4A4`)
