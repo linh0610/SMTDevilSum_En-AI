@@ -22,11 +22,73 @@ English fan translation toolkit and patch project for ***Shin Megami Tensei: Dev
 3. Copy your existing save folder `PSP/SAVEDATA/ULJM05053/` to the same path inside your Android PPSSPP folder (e.g. `Documents/PPSSPP/PSP/SAVEDATA/ULJM05053/`).
 4. Load the patched ISO from a fresh boot / normal save (avoid old savestates from before patching).
 
-## Build from Source
+## Build a private English translation
+
+The current source adds English Gouma-Den choices and city overview labels, tighter dialogue spacing, and complete compact gift and battle response tables. The build can mix your own lines with the existing English dialogue and the compatible English records from the local patch 615 image. The Spanish version served as a layout and encoding reference.
+
+### 1. Prepare the local inputs
+
+From the root of this repository, install Python 3.11 or newer, the Keystone assembler binding, and the xdelta3 command-line tool. These PowerShell examples use an isolated Python environment.
+
 ```powershell
-git clone https://github.com/second-save/devil-summoner-en.git
-python tools/build_psp.py --iso "path/to/devil_summoner_jp.iso" --out "build/devil_summoner_en.iso"
+python -m venv .venv
+.\.venv\Scripts\python -m pip install keystone-engine==0.9.2
+New-Item -ItemType Directory -Force work, build | Out-Null
 ```
+
+Place the clean Japanese ISO at `work/jp.iso`. Place your v0.2 English ISO at `build/base-v02.iso`. You can create that base by applying the v0.2 release in the instructions above. The builder checks each input by its contents.
+
+| Local input | SHA-1 |
+|---|---|
+| Clean Japanese ISO | `f5f129abbe3a44aadd07ea548314e9d51fc25ab3` |
+| English v0.2 base | `1de5ae556f12f8c5bd2e893a6e2022117fd6f06b` |
+| Optional patch 615 English reference ISO | `24d644024f998fd71793dc2c715c7a6f50399681` |
+
+### 2. Find a line and supply your wording
+
+Search the base dialogue by phrase. Each match starts with a bank and slot number.
+
+```powershell
+.\.venv\Scripts\python tools/private_build.py --base build/base-v02.iso --find "Fuse demons"
+```
+
+Create a UTF-8 file at `work/my-dialogue.json`. For example, this changes the right-hand choice in Victor's menu.
+
+```json
+{
+  "0/272": "Fusion"
+}
+```
+
+Each key changes one slot. Check the search results for other occurrences if you want to change them too. Keep numbered runtime placeholders such as `[8007]` in their original order. The game substitutes names and values for these. Use `[NL]` for a line break and `[WAIT][CLR]` for a page break. The builder wraps private lines at 20 columns and paginates after three lines. For a choice, use a short single-line label.
+
+### 3. Build the ISO
+
+```powershell
+.\.venv\Scripts\python tools/private_build.py --base build/base-v02.iso --jp work/jp.iso --edits work/my-dialogue.json --partial "work/patch-615.iso" --out build/my-english.iso
+```
+
+Both `--partial` and `--edits` are optional. Your edits take priority. The importer reads known compact English records from the matching patch 615 image, checks runtime placeholders against the base slot, and uses the v0.2 line for other records. The builder reports imported records and Japanese glyph counts per bank and reads back every changed archive. Choose a new output filename each time.
+
+To edit the AI-authored gift replies and battle quips, change the corresponding line in `translations/gift_lines.txt` or `translations/battle_lines.txt`. Line order and intentional blank lines identify the records. The builder checks the timing markers and byte budget. In the battle line containing `|`, that character marks a pause inside the original message.
+
+### 4. Export and verify a local patch
+
+Use the **same v0.2 English base** when creating and applying this overlay. A private patch can contain any third-party dialogue you imported. Keep it under `build/` alongside your local ISO.
+
+```powershell
+xdelta3 -e -s build/base-v02.iso build/my-english.iso build/my-private.xdelta
+xdelta3 -d -s build/base-v02.iso build/my-private.xdelta work/roundtrip.iso
+if ((Get-FileHash build/my-english.iso).Hash -ne (Get-FileHash work/roundtrip.iso).Hash) {
+    throw "Patch verification failed"
+}
+```
+
+Boot the resulting ISO from a fresh emulator session and load a normal in-game save. A pre-patch emulator savestate can restore the old menus and dialogue from memory.
+
+### Coverage of this build
+
+The city overview abbreviates the park, mountain, Yarai and hill labels to fit four glyphs. It shows Asahi and City Map for the default names and preserves custom place names. English dialogue and choice drawing uses a 12-pixel horizontal advance. The patch 615 import accepted 366 records with the supplied reference. The v0.2 event fallback covers the other dialogue banks. The separate gift and battle tables cover 144 and 363 original message offsets respectively, including intentional silent responses. An automated scan checks for remaining Japanese glyphs in event dialogue. Gameplay branches and text drawn as artwork still require in-game review.
 
 ## Credits & References
 - **Saturn English translation script, glossary & `PixelOperator.ttf` (CC0)**: [second-save/devil-summoner-en](https://github.com/second-save/devil-summoner-en) (`10,029 / 10,029` translated strings).
