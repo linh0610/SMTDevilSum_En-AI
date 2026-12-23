@@ -860,12 +860,24 @@ def main():
         eve_entries[idx] = new_blob
 
     print(f"EVE total: translated={total_tr}, untouched={total_orig}, u16_overflow={overflow}")
+    from city_map import city_labels, patch_map
+    from compact_labels import LabelFont, patch_fields
+    from status_panels import patch_status
+    map_names = city_labels(eve_entries[5])
     new_eve = repack_pack(eve_entries)
     new_reg = rebuild_regdata(reg_raw, args.saturn_tr, exact=exact, loose=loose)
 
     # Patch embedded menu/race/resist/shop/Gouma-Den strings in BOOT.BIN (and write to EBOOT.BIN)
     import patch_boot
     new_boot, b_sat, b_jis = patch_boot.patch_boot_bytes(boot_raw, args.saturn_tr)
+    with open(args.iso, "rb") as stream:
+        atlas = unpack_pack(read_iso_file(stream, "/PSP_GAME/USRDIR/datapack.bin"))
+        panels = patch_status(read_iso_file(stream, "/PSP_GAME/USRDIR/statusw.bin"))
+    entries = unpack_pack(new_reg)
+    new_boot = bytearray(new_boot)
+    patch_map(new_boot, map_names)
+    patch_fields(new_boot, entries, LabelFont(atlas[15]))
+    new_reg = repack_pack(entries)
     print(f"BOOT.BIN: patched {b_sat} sat_LE + {b_jis} jis_LE = {b_sat + b_jis} embedded strings (in-place)")
     print(f"eve_files.bin: {len(eve_raw)} -> {len(new_eve)} bytes")
     print(f"regdata.bin:   {len(reg_raw)} -> {len(new_reg)} bytes")
@@ -880,6 +892,8 @@ def main():
     with open(args.out, "r+b") as f:
         patch_iso_file(f, "/PSP_GAME/USRDIR/flwdat/eve_files.bin", new_eve)
         patch_iso_file(f, "/PSP_GAME/USRDIR/regdata.bin", new_reg)
+        patch_iso_file(f, "/PSP_GAME/USRDIR/datapack.bin", repack_pack(atlas))
+        patch_iso_file(f, "/PSP_GAME/USRDIR/statusw.bin", panels)
         patch_iso_file(f, "/PSP_GAME/SYSDIR/BOOT.BIN", new_boot)
         patch_iso_file(f, "/PSP_GAME/SYSDIR/EBOOT.BIN", new_boot)
     print(f"\nDone! Output written to: {args.out}")

@@ -6,19 +6,19 @@ English fan translation toolkit and patch project for ***Shin Megami Tensei: Dev
 
 ---
 
-## Latest release (v0.3)
+## Latest release (v0.4)
 
-Apply this **6,224-byte upgrade to the v0.2 English ISO**. If you are starting with a Japanese dump, follow the v0.2 instructions below first. [Download the v0.3 patch](https://github.com/linh0610/SMTDevilSum_En-AI/releases/download/v0.3/SMTDevilSum_EN_v0.3_from_v0.2.xdelta)
+Apply this **22,662-byte upgrade to the v0.2 English ISO**. If you are starting with a Japanese dump, follow the v0.2 instructions below first. [Download the v0.4 patch](https://github.com/linh0610/SMTDevilSum_En-AI/releases/download/v0.4/SMTDevilSum_EN_v0.4_from_v0.2.xdelta)
 
 ```powershell
-xdelta3 -d -s "base-v02.iso" "SMTDevilSum_EN_v0.3_from_v0.2.xdelta" "Devil Summoner EN v0.3.iso"
+xdelta3 -d -s "base-v02.iso" "SMTDevilSum_EN_v0.4_from_v0.2.xdelta" "Devil Summoner EN v0.4.iso"
 ```
 
 | Check | Expected digest |
 |---|---|
 | Input v0.2 ISO (SHA-1) | `1de5ae556f12f8c5bd2e893a6e2022117fd6f06b` |
-| Downloaded patch (SHA-256) | `2994163a18add0ba3ceb8a983c1c840f2d04534f4b0c32b565e3ba3a5a81db0f` |
-| Patched v0.3 ISO (SHA-256) | `d989d73448fb31bac7007dbc0c60e5cd1bcc8285ee1440512b2aab38da0676cb` |
+| Downloaded patch (SHA-256) | `acefada64f4e83e5a0abfcc95bb9a7aac5c5b9d212e9736ea2677980725c6e06` |
+| Patched v0.4 ISO (SHA-256) | `d0949c7cc15af89deb8013f79213281358f8b524fa0b297b99f6924adea86589` |
 
 ## Prepare the v0.2 English base
 
@@ -43,11 +43,11 @@ The current source adds English Gouma-Den choices and city overview labels, tigh
 
 ### 1. Prepare the local inputs
 
-From the root of this repository, install Python 3.11 or newer, the Keystone assembler binding, and the xdelta3 command-line tool. These PowerShell examples use an isolated Python environment.
+From the root of this repository, install Python 3.11 or newer, Pillow, the Keystone assembler binding, and the xdelta3 command-line tool. These PowerShell examples use an isolated Python environment.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python -m pip install keystone-engine==0.9.2
+.\.venv\Scripts\python -m pip install keystone-engine==0.9.2 "Pillow>=10.1"
 New-Item -ItemType Directory -Force work, build | Out-Null
 ```
 
@@ -112,6 +112,15 @@ The city overview abbreviates the park, mountain, Yarai and hill labels to fit f
 ---
 
 ## Changelog
+
+### v0.4 — Status, Compendium and map labels
+
+- Shortened the agency commands to fit their two columns.
+- Added English status graphics for characters and demons, including the stat graph, loyalty and traits.
+- Added English race labels and changed the fusion menu to Compendium, Register and Summon. Narrow two-cell fields use abbreviations.
+- Restored Ginza and expanded location labels including Asahi Park, Rinkai Park and Mt. Kasagi.
+- Expanded spell names including Megidolaon, Samarecarm, Tetrakarn and Makarakarn.
+- Tested selected screens in PPSSPP. Some signs, custom names and dialogue may still need work. Full negotiation and spell coverage remains unverified.
 
 ### v0.3 — Fusion, city map and demon responses
 
@@ -216,7 +225,7 @@ The city overview abbreviates the park, mountain, Yarai and hill labels to fit f
 
 ### Platform & Release
 6. **Android PPSSPP testing**: Verify the patched ISO (or `.chd`) and `PSP/SAVEDATA/ULJM05053/` save transfer on Android.
-7. **Cut `v0.3` / `v1.0` `.xdelta` release** once remaining Gouma-Den UI and PPSSPP visual QA are complete.
+7. For every version, commit the changelog, verify a public-only xdelta round trip and publish the matching GitHub release.
 
 ---
 

@@ -10,7 +10,9 @@ import sys
 import tempfile
 
 import build_psp as bp
-from city_map import patch_map
+from city_map import city_labels, patch_map
+from compact_labels import LabelFont, patch_fields
+from status_panels import patch_status
 from compact_battle import compact_table
 from menu_layout import patch_dialogue_spacing, patch_fusion_labels
 
@@ -195,6 +197,7 @@ def main():
                         new = bp.encode_message(label)
                         bank[start:start+len(new)] = new
                         break
+        map_names = city_labels(banks[5])
         archive = bp.repack_pack(banks)
         if len(archive) > len(original):
             raise ValueError("Dialogue exceeds the available in-place archive space. Shorten the private edits.")
@@ -205,16 +208,23 @@ def main():
         entries = bp.unpack_pack(regdata)
         entries[17] = compact_table(source[17], "gift_lines.txt", 20)
         entries[19] = compact_table(source[19], "battle_lines.txt", 16)
-        changes[REG] = bp.repack_pack(entries)
-        if len(changes[REG]) != len(regdata):
-            raise ValueError("Unexpected regdata archive size")
+        status = "/PSP_GAME/USRDIR/statusw.bin"
+        changes[status] = patch_status(bp.read_iso_file(stream, status))
+        atlas_path = "/PSP_GAME/USRDIR/datapack.bin"
+        atlas = bp.unpack_pack(bp.read_iso_file(stream, atlas_path))
+        font = LabelFont(atlas[15])
         for name in ("BOOT", "EBOOT"):
             path = f"/PSP_GAME/SYSDIR/{name}.BIN"
             image = bytearray(bp.read_iso_file(stream, path))
             patch_dialogue_spacing(image)
             patch_fusion_labels(image)
-            patch_map(image)
+            patch_map(image, map_names)
+            patch_fields(image, entries, font)
             changes[path] = image
+        changes[atlas_path] = bp.repack_pack(atlas)
+        changes[REG] = bp.repack_pack(entries)
+        if len(changes[REG]) != len(regdata):
+            raise ValueError("Unexpected regdata archive size")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
         temp = Path(scratch) / "output.iso"
