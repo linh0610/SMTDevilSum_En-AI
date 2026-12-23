@@ -178,11 +178,24 @@ def main():
                 raise ValueError("Unexpected v0.2 fusion choice")
             new = bp.encode_message("Fuse")
             bank[start:start + len(new)] = new
-            archive = bp.repack_pack(banks)
         else:
             for bank_id in BANKS:
                 banks[bank_id] = rebuild(bank_id, banks[bank_id], donor[bank_id] if donor else None, edits)
-            archive = bp.repack_pack(banks)
+        # These commands share two columns in the detective agency.
+        commands = {"Save progress": "Save", "NET access": "Network",
+                    "Go outside": "Leave", "Change settings": "Settings"}
+        lookup = {bp.encode_message(k.title()): v for k, v in commands.items()}
+        lookup.update({bp.encode_message(k): v for k, v in commands.items()})
+        for bank_id in BANKS:
+            bank = banks[bank_id]
+            for word in set(pointers(bank)):
+                start = 0x5000 + 2*word
+                for old, label in lookup.items():
+                    if bank.startswith(old, start):
+                        new = bp.encode_message(label)
+                        bank[start:start+len(new)] = new
+                        break
+        archive = bp.repack_pack(banks)
         if len(archive) > len(original):
             raise ValueError("Dialogue exceeds the available in-place archive space. Shorten the private edits.")
         changes = {EVE: archive.ljust(len(original), b"\0")}
