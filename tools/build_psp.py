@@ -724,12 +724,9 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
         print(f"FONT16 tightener skipped: {e}")
 
     # MDT tables: keep original byte sizes so regdata.bin stays 100% IN-PLACE at LBA 51456
-    entries[17], butu_h, butu_n = rebuild_mdt(
-        entries[17], exact or {}, loose or {}, sat_tbl, max_cols=28, max_lines=2, max_bytes=len(entries[17])
-    )
-    entries[19], btl_h, btl_n = rebuild_mdt(
-        entries[19], exact or {}, loose or {}, sat_tbl, max_cols=16, max_lines=2, max_bytes=len(entries[19])
-    )
+    from compact_battle import compact_table
+    entries[17] = compact_table(entries[17], "gift_lines.txt", 20)
+    entries[19] = compact_table(entries[19], "battle_lines.txt", 16)
 
     print(
         f"regdata.bin: DVLNAME={dvl_hits}/319  ITEMNAME={item_n_hits}/287(desc:{item_d_hits})  "
@@ -737,7 +734,7 @@ def rebuild_regdata(data, saturn_dir, exact=None, loose=None):
     )
     print(
         f"             {s_btl_help}  {s_normhelp}  {s_spellmsg}  {s_biohelp}  {s_titlehelp}  "
-        f"BUTU_SRF={butu_h}/{butu_n}  BTL_SRF={btl_h}/{btl_n}"
+        f"BUTU_SRF and BTL_SRF packed in place"
     )
     return repack_pack(entries)
 

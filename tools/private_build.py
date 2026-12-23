@@ -10,10 +10,13 @@ import tempfile
 
 import build_psp as bp
 from city_map import patch_map
+from compact_battle import compact_table
 from menu_layout import patch_fusion_labels
 
 BASE_SHA1 = "1de5ae556f12f8c5bd2e893a6e2022117fd6f06b"
 PARTIAL_SHA1 = "24d644024f998fd71793dc2c715c7a6f50399681"
+JP_SHA1 = "f5f129abbe3a44aadd07ea548314e9d51fc25ab3"
+REG = "/PSP_GAME/USRDIR/regdata.bin"
 EVE = "/PSP_GAME/USRDIR/flwdat/eve_files.bin"
 BANKS = (0, 1, 2, 3, 4, *range(7, 23))
 FUSE_SLOT = (0, 272)
@@ -22,7 +25,7 @@ PARTIAL_CHARS = {
     **{0x50+i: chr(97+i) for i in range(26)},
     **{0x1f+i: str(i) for i in range(10)},
     0x29: ":", 0x2d: ">", 0x2e: "?", 0x6e: "!", 0x74: "'",
-    0x79: ",", 0x7a: "-", 0x7b: ".", 0x7d: " ",
+    0x75: "(", 0x76: ")", 0x79: ",", 0x7a: "-", 0x7b: ".", 0x7d: " ",
 }
 CONTROL = {1: "[NL]", 2: "[CLR]", 3: "[WAIT]"}
 CJK = re.compile(r"[ぁ-ヿ㐀-鿿]")
@@ -132,11 +135,27 @@ def main():
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--partial", type=Path, help="Local patch 615 English reference ISO")
     parser.add_argument("--edits", type=Path, help="Private bank/slot to dialogue JSON")
-    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--jp", type=Path, help="Clean Japanese source for battle record identities")
+    parser.add_argument("--find", help="List matching v0.2 dialogue slots and exit")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    verify(args.base, BASE_SHA1)
+    if args.find:
+        import unicodedata
+        with args.base.open("rb") as stream:
+            banks = bp.unpack_pack(bp.read_iso_file(stream, EVE))
+        for bank_id in BANKS:
+            for slot, word in enumerate(pointers(banks[bank_id])):
+                text = bp.decode_jis_linear(banks[bank_id], 0x5000 + 2*word)
+                text = unicodedata.normalize("NFKC", text)
+                if args.find.casefold() in text.casefold():
+                    print(f"{bank_id}/{slot} {text}")
+        return
+    if not args.jp or not args.out:
+        parser.error("Building requires --jp and --out")
     if args.out.exists():
         parser.error("Choose a new output filename")
-    verify(args.base, BASE_SHA1)
+    verify(args.jp, JP_SHA1)
     edits = private_edits(args.edits)
     donor = None
     if args.partial:
@@ -152,6 +171,15 @@ def main():
         if len(archive) > len(original):
             raise ValueError("Dialogue exceeds the available in-place archive space. Shorten the private edits.")
         changes = {EVE: archive.ljust(len(original), b"\0")}
+        with args.jp.open("rb") as jp_stream:
+            source = bp.unpack_pack(bp.read_iso_file(jp_stream, REG))
+        regdata = bp.read_iso_file(stream, REG)
+        entries = bp.unpack_pack(regdata)
+        entries[17] = compact_table(source[17], "gift_lines.txt", 20)
+        entries[19] = compact_table(source[19], "battle_lines.txt", 16)
+        changes[REG] = bp.repack_pack(entries)
+        if len(changes[REG]) != len(regdata):
+            raise ValueError("Unexpected regdata archive size")
         for name in ("BOOT", "EBOOT"):
             path = f"/PSP_GAME/SYSDIR/{name}.BIN"
             image = bytearray(bp.read_iso_file(stream, path))
